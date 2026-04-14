@@ -10,14 +10,6 @@ export default defineConfig({
         vue(),
         vueDevTools(),
     ],
-    server: {
-        fs: {
-            allow: [
-                fileURLToPath(new URL('./', import.meta.url)),
-                'edf_dir/sleep-edf-database-expanded-1.0.0',
-            ],
-        },
-    },
     resolve: {
         alias: {
             '@': fileURLToPath(new URL('./src', import.meta.url))
