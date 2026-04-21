@@ -48,7 +48,7 @@ export class VerticalLabelsLayer extends RenderLayer<GridLabelsLayout> {
                     fill: '#d1d5db',
                 },
             })
-            text.x = -(this.layoutDesign.labelToGridGap + text.width)
+            text.x = this.layoutDesign.textXPosition(text.width)
             text.y = this.layoutDesign.textYPosition(i, text.height)
             this.container.addChild(text)
             this.verticalLabels.push(text)
