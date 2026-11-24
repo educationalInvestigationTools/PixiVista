@@ -10,6 +10,9 @@ const props = defineProps<{
 <template>
 
     <div class="header__readout">
+        <div class="header__settings">
+            <slot name="settings"></slot>
+        </div>
         <span class="header__readout-label header__text"> {{ props.headerText }}</span>
         <span class="header__readout-value header__text"> {{ props.headerValue }} </span>
     </div>
@@ -19,6 +22,7 @@ const props = defineProps<{
 
 <style scoped>
 .header__readout {
+    position: relative;
     display: flex;
     flex-direction: column;
     padding: 3px 8px;
@@ -32,9 +36,19 @@ const props = defineProps<{
     font-family: var(--ui-font);
 }
 
+.header__settings {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    display: flex;
+    z-index: 1;
+}
+
 .header__text {
     font-size: 12px;
-    overflow:hidden;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
 }
 
 .header__readout-label {
@@ -43,5 +57,6 @@ const props = defineProps<{
 
 .header__readout-value {
     color: var(--ui-text-primary);
+    font-variant-numeric: tabular-nums;
 }
 </style>

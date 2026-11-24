@@ -1,19 +1,34 @@
 <script setup lang="ts">
 import HeaderComponent from "@/presentation/sliderComponent/HeaderComponent.vue";
-import type { SliderViewPort } from "@/presentation/sliderComponent/types";
-import { computed, ref } from "vue";
+import TimeFormatSettingsButton from "@/presentation/sliderComponent/TimeFormatSettingsButton.vue";
+import type { SliderFormats, SliderReadoutKey, SliderViewPort } from "@/presentation/sliderComponent/types";
+import { formatTimeValue, TIME_FORMAT_KIND, TIME_UNIT, type TimeFormat } from "@/utils/timeFormatters";
+import { computed, reactive, ref } from "vue";
 
 
 const props = defineProps<{
     viewPortUpperBound: number,
     currentViewPort: SliderViewPort,
-    sampleToString: ((arg0: number) => string),
-    lengthToString: ((arg0: number) => string),
 }>()
 
 const emit = defineEmits<{
     (e: 'update:viewPort', value: SliderViewPort): void
 }>()
+
+const formats = reactive<SliderFormats>({
+    start: { kind: TIME_FORMAT_KIND.clock, upTo: TIME_UNIT.seconds },
+    end: { kind: TIME_FORMAT_KIND.clock, upTo: TIME_UNIT.seconds },
+    length: { kind: TIME_FORMAT_KIND.number, unit: TIME_UNIT.seconds },
+    position: { kind: TIME_FORMAT_KIND.clock, upTo: TIME_UNIT.seconds },
+})
+
+function updateFormat(key: SliderReadoutKey, format: TimeFormat) {
+    formats[key] = format
+}
+
+function formatReadout(key: SliderReadoutKey, seconds: number): string {
+    return formatTimeValue(seconds, formats[key])
+}
 
 
 const viewPortCurrentSample = computed({
@@ -82,16 +97,38 @@ const thumbPercent = (100 - thumbWidth) / 100
     <div class="slider">
         <div class="slider__rows">
             <div class="slider__row slider__row--info">
-                <HeaderComponent :headerText="'Start:'" :headerValue="props.sampleToString(0)">
+                <HeaderComponent :headerText="'Start:'" :headerValue="formatReadout('start', 0)">
+                    <template #settings>
+                        <TimeFormatSettingsButton label="Start" :format="formats.start" :value-seconds="0"
+                            @update:format="(format) => updateFormat('start', format)" />
+                    </template>
                 </HeaderComponent>
 
-                <HeaderComponent :headerText="'End:'" :headerValue="props.sampleToString(props.viewPortUpperBound)">
+                <HeaderComponent :headerText="'End:'"
+                    :headerValue="formatReadout('end', props.viewPortUpperBound)">
+                    <template #settings>
+                        <TimeFormatSettingsButton label="End" :format="formats.end"
+                            :value-seconds="props.viewPortUpperBound"
+                            @update:format="(format) => updateFormat('end', format)" />
+                    </template>
                 </HeaderComponent>
 
-                <HeaderComponent :headerText="'Window Length:'" :headerValue="props.lengthToString(windowLengthSamples)">
+                <HeaderComponent :headerText="'Window Length:'"
+                    :headerValue="formatReadout('length', windowLengthSamples)">
+                    <template #settings>
+                        <TimeFormatSettingsButton label="Window Length" :format="formats.length"
+                            :value-seconds="windowLengthSamples"
+                            @update:format="(format) => updateFormat('length', format)" />
+                    </template>
                 </HeaderComponent>
 
-                <HeaderComponent :headerText="'Position:'" :headerValue="props.sampleToString(viewPortCurrentSample)">
+                <HeaderComponent :headerText="'Position:'"
+                    :headerValue="formatReadout('position', viewPortCurrentSample)">
+                    <template #settings>
+                        <TimeFormatSettingsButton label="Position" :format="formats.position"
+                            :value-seconds="viewPortCurrentSample"
+                            @update:format="(format) => updateFormat('position', format)" />
+                    </template>
                 </HeaderComponent>
             </div>
 

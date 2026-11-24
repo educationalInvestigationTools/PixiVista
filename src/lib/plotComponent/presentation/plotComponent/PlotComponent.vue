@@ -10,7 +10,6 @@ import { usePinchForZoom } from '@/plotComponent/presentation/plotComponent/util
 import { useWheelForZoom } from '@/plotComponent/presentation/plotComponent/utils/useWheelForZoom';
 
 import { useResizeObserver } from '@/presentation/utils/useResizeObserver';
-import { fmtTime } from '@/utils/timeFormatters';
 import { ref, computed, onMounted, onBeforeUnmount, type Ref } from 'vue';
 import SliderComponent from '@/presentation/sliderComponent/SliderComponent.vue';
 import SettingsComponent from '@/presentation/settingsComponent/SettingsComponent.vue';
@@ -257,8 +256,8 @@ async function updateViewPortFromSlider(viewPort: SliderViewPort) {
             height: heightPerChannel * (visibleChannels + 1) + 'px'
         }">
         </div>
-        <SliderComponent :viewPortLowerBound="0" :sampleToString="(x) => fmtTime(x, true)"
-            :lengthToString="(x) => fmtTime(x, false)" :currentViewPort="{
+        <SliderComponent :viewPortLowerBound="0"
+            :currentViewPort="{
                 currentPositionSeconds: viewPortRef.startSeconds,
                 lengthSeconds: viewPortRef.lengthSeconds,
             }" :viewPortUpperBound=signalsLargestDurationSeconds @update:viewPort='updateViewPortFromSlider'>
