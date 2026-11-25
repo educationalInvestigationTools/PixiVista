@@ -12,6 +12,21 @@ This library aims to provide abstractions that can help to implement each of the
 
 As a result this library can be used either to develop new components with the help of the abstractions it contains or directly adapt the ready to use components.
 
+## Results
+
+### Performance
+
+Benchmark results are pending. The table records, for each resolution, the maximum frame rate reached together with the observed ping and jitter. Use the same browser, hardware and network conditions when filling it in.
+
+| Resolution | Max FPS | Ping (ms) | Jitter (ms) |
+| --- | ---: | ---: | ---: |
+| 360p (640×360) | — | — | — |
+| 480p (854×480) | — | — | — |
+| 720p (1280×720) | — | — | — |
+| 1080p (1920×1080) | — | — | — |
+| 1440p (2560×1440) | — | — | — |
+| 4K (3840×2160) | — | — | — |
+
 ## Concerns.
 
 ### Rendering Abstractions.
