@@ -7,3 +7,4 @@
 - After each incremental change, check that it does not introduce inconsistencies.
 - Do not duplicate domain literal values across the codebase. When the same string or number represents one concept in a type union, runtime list, object key, comparison, default, or test, define it once as a named constant (prefer an `as const` object), derive types and collections from it, and reference the constant everywhere in production code. Raw literals belong only in the constant definition and in tests that assert the external contract. This gives a single source of truth and lets the compiler catch drift when a value is added or changed.
 - Variables not used is forbidden.
+- Unknowns are forbidden.

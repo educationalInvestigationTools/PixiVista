@@ -8,7 +8,7 @@ Run the review checkpoint at every step that changes code, including contract, p
 
 1. The owning workstream sends the scoped changes to its Implementation Agent, the result to its Test Agent, and the verified diff to its Code Quality Agent. Failed checks and review findings return to that workstream, which routes the corrections and repeats the affected steps.
 2. The workstream sends the agent-reviewed diff and test results to the Feature Agent. The Feature Agent presents that batch separately and **pauses the workflow until the maintainer responds**.
-3. Approval completes the batch. If changes are requested, the Feature Agent returns the feedback to the owning workstream, which decides where to resume and repeats the affected checks and review before resubmitting. Do not start the next batch or combine unapproved changes while approval is pending.
+3. Approval completes the batch. If changes are requested, the Feature Agent returns the feedback to the owning workstream, which decides which step of the batch loop to restart and repeats the affected checks and review with new agent instances before resubmitting. Do not start the next batch or combine unapproved changes while approval is pending.
 
 ## Feature Work Order
 
