@@ -1,3 +1,5 @@
+const VIEWPORT_EQUALITY_TOLERANCE_SECONDS = 1e-10
+
 export class ViewPort {
     startSeconds: number
     lengthSeconds: number
@@ -8,6 +10,9 @@ export class ViewPort {
     }
 
     static equal(a: ViewPort, b: ViewPort) {
-        return Math.abs(a.lengthSeconds - b.lengthSeconds) <= 1e-10 && Math.abs(a.startSeconds - a.lengthSeconds) <= 1e-10
+        return (
+            Math.abs(a.lengthSeconds - b.lengthSeconds) <= VIEWPORT_EQUALITY_TOLERANCE_SECONDS &&
+            Math.abs(a.startSeconds - b.startSeconds) <= VIEWPORT_EQUALITY_TOLERANCE_SECONDS
+        )
     }
 }
