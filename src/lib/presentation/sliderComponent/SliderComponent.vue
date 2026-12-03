@@ -1,19 +1,25 @@
 <script setup lang="ts">
+import EditableTimeReadout from "@/presentation/sliderComponent/EditableTimeReadout.vue";
 import HeaderComponent from "@/presentation/sliderComponent/HeaderComponent.vue";
 import TimeFormatSettingsButton from "@/presentation/sliderComponent/TimeFormatSettingsButton.vue";
 import type { SliderFormats, SliderReadoutKey, SliderViewPort } from "@/presentation/sliderComponent/types";
 import { formatTimeValue, TIME_FORMAT_KIND, TIME_UNIT, type TimeFormat } from "@/utils/timeFormatters";
 import { computed, reactive, ref } from "vue";
 
+const UPDATE_VIEW_PORT_EVENT = 'update:viewPort'
 
 const props = defineProps<{
     viewPortUpperBound: number,
     currentViewPort: SliderViewPort,
 }>()
 
-const emit = defineEmits<{
-    (e: 'update:viewPort', value: SliderViewPort): void
-}>()
+const emit: (event: typeof UPDATE_VIEW_PORT_EVENT, value: SliderViewPort) => void =
+    defineEmits([UPDATE_VIEW_PORT_EVENT])
+
+const READOUT_LABELS = {
+    length: 'Window Length',
+    position: 'Position',
+} as const
 
 const formats = reactive<SliderFormats>({
     start: { kind: TIME_FORMAT_KIND.clock, upTo: TIME_UNIT.seconds },
@@ -31,17 +37,26 @@ function formatReadout(key: SliderReadoutKey, seconds: number): string {
 }
 
 
+const windowLengthSamples = computed(() => props.currentViewPort.lengthSeconds)
+
+function commitPosition(seconds: number) {
+    emit(UPDATE_VIEW_PORT_EVENT, {
+        currentPositionSeconds: seconds,
+        lengthSeconds: windowLengthSamples.value
+    })
+}
+
 const viewPortCurrentSample = computed({
     get: () => props.currentViewPort.currentPositionSeconds,
-    set: (v) => {
-        emit('update:viewPort', {
-            currentPositionSeconds: v,
-            lengthSeconds: windowLengthSamples.value
-        })
-    }
+    set: commitPosition
 })
 
-const windowLengthSamples = computed(() => props.currentViewPort.lengthSeconds)
+function commitLength(seconds: number) {
+    emit(UPDATE_VIEW_PORT_EVENT, {
+        currentPositionSeconds: viewPortCurrentSample.value,
+        lengthSeconds: seconds
+    })
+}
 
 const sliderPosition = computed(() => {
     const maxStart = Math.max(0, props.viewPortUpperBound - windowLengthSamples.value)
@@ -113,21 +128,29 @@ const thumbPercent = (100 - thumbWidth) / 100
                     </template>
                 </HeaderComponent>
 
-                <HeaderComponent :headerText="'Window Length:'"
+                <HeaderComponent :headerText="`${READOUT_LABELS.length}:`"
                     :headerValue="formatReadout('length', windowLengthSamples)">
                     <template #settings>
-                        <TimeFormatSettingsButton label="Window Length" :format="formats.length"
+                        <TimeFormatSettingsButton :label="READOUT_LABELS.length" :format="formats.length"
                             :value-seconds="windowLengthSamples"
                             @update:format="(format) => updateFormat('length', format)" />
                     </template>
+                    <template #value>
+                        <EditableTimeReadout :label="READOUT_LABELS.length" :format="formats.length"
+                            :value-seconds="windowLengthSamples" @commit="commitLength" />
+                    </template>
                 </HeaderComponent>
 
-                <HeaderComponent :headerText="'Position:'"
+                <HeaderComponent :headerText="`${READOUT_LABELS.position}:`"
                     :headerValue="formatReadout('position', viewPortCurrentSample)">
                     <template #settings>
-                        <TimeFormatSettingsButton label="Position" :format="formats.position"
+                        <TimeFormatSettingsButton :label="READOUT_LABELS.position" :format="formats.position"
                             :value-seconds="viewPortCurrentSample"
                             @update:format="(format) => updateFormat('position', format)" />
+                    </template>
+                    <template #value>
+                        <EditableTimeReadout :label="READOUT_LABELS.position" :format="formats.position"
+                            :value-seconds="viewPortCurrentSample" @commit="commitPosition" />
                     </template>
                 </HeaderComponent>
             </div>

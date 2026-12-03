@@ -25,7 +25,15 @@ export type TimeFormat =
     | { kind: typeof TIME_FORMAT_KIND.number; unit: TimeUnit }
     | { kind: typeof TIME_FORMAT_KIND.clock; upTo: TimeUnit }
 
+export class InvalidTimeInputError extends Error {
+    constructor(message: string) {
+        super(message)
+        this.name = 'InvalidTimeInputError'
+    }
+}
+
 const MILLISECONDS_PER_SECOND = 1000
+const MILLISECOND_DECIMAL_PLACES = String(MILLISECONDS_PER_SECOND).length - 1
 const SECONDS_PER_MINUTE = 60
 const MINUTES_PER_HOUR = 60
 
@@ -50,17 +58,28 @@ const NUMBER_DECIMALS: Record<TimeUnit, number> = {
     [TIME_UNIT.milliseconds]: 0,
 }
 
-const CLOCK_SEGMENT_COUNT: Record<TimeUnit, number> = {
+export const CLOCK_SEGMENT_COUNT: Record<TimeUnit, number> = {
     [TIME_UNIT.hours]: 1,
     [TIME_UNIT.minutes]: 2,
     [TIME_UNIT.seconds]: 3,
     [TIME_UNIT.milliseconds]: 4,
 }
 
+export const CLOCK_SEGMENT_DIGITS: Record<TimeUnit, number> = {
+    [TIME_UNIT.hours]: 1,
+    [TIME_UNIT.minutes]: 2,
+    [TIME_UNIT.seconds]: 2,
+    [TIME_UNIT.milliseconds]: 3,
+}
+
+export type ClockSegments = Record<TimeUnit, number>
+
 const TIME_UNIT_PATTERN = [...TIME_UNITS].sort((a, b) => b.length - a.length).join('|')
 const NUMBER_WITH_UNIT_PATTERN = new RegExp(
     `^\\s*(\\d+(?:\\.\\d+)?)\\s*(${TIME_UNIT_PATTERN})\\s*$`,
 )
+const NUMBER_ONLY_PATTERN = /^\s*(\d+(?:\.\d+)?)\s*$/
+const CLOCK_SEGMENT_INPUT_PATTERN = /^\s*(\d+)\s*$/
 
 export function fmtTime(seconds: number, extended: boolean): string {
     assertTimeSeconds(seconds)
@@ -158,35 +177,49 @@ export function unitToSeconds(value: number, unit: TimeUnit): number {
     return value * SECONDS_PER_UNIT[unit]
 }
 
-export function formatNumberWithUnit(seconds: number, unit: TimeUnit): string {
+export function formatNumberValue(seconds: number, unit: TimeUnit): string {
     assertTimeUnit(unit)
     const value = secondsToUnit(seconds, unit)
     const fixed = value.toFixed(NUMBER_DECIMALS[unit])
-    const trimmed = fixed.includes('.') ? fixed.replace(/\.?0+$/, '') : fixed
-    return `${trimmed} ${unit}`
+    const exponentMarker = 'e+'
+    const exponentIndex = fixed.indexOf(exponentMarker)
+    if (exponentIndex !== -1) {
+        const digits = fixed.slice(0, exponentIndex).replace('.', '')
+        const exponent = Number(fixed.slice(exponentIndex + exponentMarker.length))
+        return digits.padEnd(exponent + 1, '0')
+    }
+    return fixed.includes('.') ? fixed.replace(/\.?0+$/, '') : fixed
 }
 
-export function formatClockTime(seconds: number, upTo: TimeUnit): string {
-    assertTimeUnit(upTo)
+export function formatNumberWithUnit(seconds: number, unit: TimeUnit): string {
+    return `${formatNumberValue(seconds, unit)} ${unit}`
+}
+
+export function formatClockSegments(seconds: number): ClockSegments {
     assertTimeSeconds(seconds)
 
     const millisecondsPerHour = MILLISECONDS_PER_UNIT[TIME_UNIT.hours]
     const millisecondsPerMinute = MILLISECONDS_PER_UNIT[TIME_UNIT.minutes]
     const millisecondsPerSecond = MILLISECONDS_PER_UNIT[TIME_UNIT.seconds]
     const totalMilliseconds = Math.floor(seconds * millisecondsPerSecond + 1e-6)
-    const hours = Math.floor(totalMilliseconds / millisecondsPerHour)
-    const minutes = Math.floor((totalMilliseconds % millisecondsPerHour) / millisecondsPerMinute)
-    const wholeSeconds = Math.floor(
-        (totalMilliseconds % millisecondsPerMinute) / millisecondsPerSecond,
-    )
-    const milliseconds = totalMilliseconds % millisecondsPerSecond
+    return {
+        [TIME_UNIT.hours]: Math.floor(totalMilliseconds / millisecondsPerHour),
+        [TIME_UNIT.minutes]: Math.floor(
+            (totalMilliseconds % millisecondsPerHour) / millisecondsPerMinute,
+        ),
+        [TIME_UNIT.seconds]: Math.floor(
+            (totalMilliseconds % millisecondsPerMinute) / millisecondsPerSecond,
+        ),
+        [TIME_UNIT.milliseconds]: totalMilliseconds % millisecondsPerSecond,
+    }
+}
 
-    const segments = [String(hours)]
-    if (upTo !== TIME_UNIT.hours) segments.push(formatClockSegment(minutes, 2))
-    if (upTo === TIME_UNIT.seconds || upTo === TIME_UNIT.milliseconds)
-        segments.push(formatClockSegment(wholeSeconds, 2))
-    if (upTo === TIME_UNIT.milliseconds) segments.push(formatClockSegment(milliseconds, 3))
-    return segments.join(':')
+export function formatClockTime(seconds: number, upTo: TimeUnit): string {
+    assertTimeUnit(upTo)
+    const segments = formatClockSegments(seconds)
+    return TIME_UNITS.slice(0, CLOCK_SEGMENT_COUNT[upTo])
+        .map((unit) => formatClockSegment(segments[unit], CLOCK_SEGMENT_DIGITS[unit]))
+        .join(':')
 }
 
 export function formatTimeValue(seconds: number, format: TimeFormat): string {
@@ -218,6 +251,38 @@ export function parseNumberWithUnit(text: string): { value: number; unit: TimeUn
     return { value, unit }
 }
 
+export function parseNumberValue(text: string, unit: TimeUnit): number {
+    assertTimeUnit(unit)
+    if (typeof text !== 'string') {
+        throw new Error(`Time text must be a string, received ${String(text)}`)
+    }
+
+    const match = NUMBER_ONLY_PATTERN.exec(text)
+    if (match === null) {
+        throw new InvalidTimeInputError(`Invalid time value without unit: ${text}`)
+    }
+
+    const rawValue = match[1]
+    if (rawValue === undefined) {
+        throw new InvalidTimeInputError(`Invalid time value without unit: ${text}`)
+    }
+
+    const value = Number(rawValue)
+    if (!Number.isFinite(value)) {
+        throw new InvalidTimeInputError(
+            `Time value must be a finite number, received ${String(value)}`,
+        )
+    }
+
+    const seconds = unitToSeconds(value, unit)
+    if (!Number.isFinite(seconds)) {
+        throw new InvalidTimeInputError(
+            `Time seconds must be a finite number, received ${String(seconds)}`,
+        )
+    }
+    return seconds
+}
+
 export function parseClockTime(text: string, upTo: TimeUnit): number {
     assertTimeUnit(upTo)
     if (typeof text !== 'string') {
@@ -236,14 +301,28 @@ export function parseClockTime(text: string, upTo: TimeUnit): number {
 
     const hours = parseClockSegment(parts[0], null, null)
     const minutes =
-        upTo === TIME_UNIT.hours ? 0 : parseClockSegment(parts[1], 2, secondsPerMinute - 1)
+        upTo === TIME_UNIT.hours
+            ? 0
+            : parseClockSegment(
+                  parts[1],
+                  CLOCK_SEGMENT_DIGITS[TIME_UNIT.minutes],
+                  secondsPerMinute - 1,
+              )
     const seconds =
         upTo === TIME_UNIT.seconds || upTo === TIME_UNIT.milliseconds
-            ? parseClockSegment(parts[2], 2, secondsPerMinute - 1)
+            ? parseClockSegment(
+                  parts[2],
+                  CLOCK_SEGMENT_DIGITS[TIME_UNIT.seconds],
+                  secondsPerMinute - 1,
+              )
             : 0
     const milliseconds =
         upTo === TIME_UNIT.milliseconds
-            ? parseClockSegment(parts[3], 3, millisecondsPerSecond - 1)
+            ? parseClockSegment(
+                  parts[3],
+                  CLOCK_SEGMENT_DIGITS[TIME_UNIT.milliseconds],
+                  millisecondsPerSecond - 1,
+              )
             : 0
 
     const totalSeconds =
@@ -255,4 +334,79 @@ export function parseClockTime(text: string, upTo: TimeUnit): number {
         throw new Error(`Clock value is too large: ${text}`)
     }
     return totalSeconds
+}
+
+export function parseClockSegments(texts: readonly string[], upTo: TimeUnit): number {
+    assertTimeUnit(upTo)
+    if (!Array.isArray(texts)) {
+        throw new Error(`Clock segments must be an array, received ${String(texts)}`)
+    }
+
+    const segmentCount = CLOCK_SEGMENT_COUNT[upTo]
+    if (texts.length !== segmentCount) {
+        throw new Error(
+            `Clock precision ${upTo} expects ${segmentCount} segments, received ${texts.length}`,
+        )
+    }
+
+    let totalMilliseconds = 0n
+    for (let index = 0; index < segmentCount; index++) {
+        const unit = TIME_UNITS[index]
+        if (unit === undefined) {
+            throw new Error(`Unsupported clock segment index: ${index}`)
+        }
+        const text = texts[index]
+        if (typeof text !== 'string') {
+            throw new Error(`Clock segment ${unit} must be a string, received ${String(text)}`)
+        }
+        const match = CLOCK_SEGMENT_INPUT_PATTERN.exec(text)
+        const rawValue = match?.[1]
+        if (rawValue === undefined) {
+            throw new InvalidTimeInputError(
+                `Clock segment ${unit} must contain digits only, received ${text}`,
+            )
+        }
+        const value = Number(rawValue)
+        if (!Number.isSafeInteger(value)) {
+            throw new InvalidTimeInputError(
+                `Clock segment ${unit} must be a safe integer, received ${text}`,
+            )
+        }
+        totalMilliseconds += BigInt(value) * BigInt(MILLISECONDS_PER_UNIT[unit])
+    }
+
+    const totalSeconds = Number(`${totalMilliseconds}e-${MILLISECOND_DECIMAL_PLACES}`)
+    if (!Number.isFinite(totalSeconds)) {
+        throw new InvalidTimeInputError(`Clock value is too large: ${texts.join(':')}`)
+    }
+    return totalSeconds
+}
+
+export function assertClockSegmentState(
+    units: readonly TimeUnit[],
+    texts: readonly string[],
+    upTo: TimeUnit,
+): void {
+    assertTimeUnit(upTo)
+    const segmentCount = CLOCK_SEGMENT_COUNT[upTo]
+    const expectedUnits = TIME_UNITS.slice(0, segmentCount)
+    if (units.length !== segmentCount) {
+        throw new Error(
+            `Clock precision ${upTo} expects ${segmentCount} units, received ${units.length}`,
+        )
+    }
+    if (texts.length !== segmentCount) {
+        throw new Error(
+            `Clock precision ${upTo} expects ${segmentCount} segment texts, received ${texts.length}`,
+        )
+    }
+    for (let index = 0; index < segmentCount; index++) {
+        const unit = units[index]
+        const expectedUnit = expectedUnits[index]
+        if (unit !== expectedUnit) {
+            throw new Error(
+                `Clock segment unit at index ${index} must be ${String(expectedUnit)} for precision ${upTo}, received ${String(unit)}`,
+            )
+        }
+    }
 }

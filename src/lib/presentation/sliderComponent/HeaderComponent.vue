@@ -14,7 +14,9 @@ const props = defineProps<{
             <slot name="settings"></slot>
         </div>
         <span class="header__readout-label header__text"> {{ props.headerText }}</span>
-        <span class="header__readout-value header__text"> {{ props.headerValue }} </span>
+        <span class="header__readout-value header__text">
+            <slot name="value">{{ props.headerValue }}</slot>
+        </span>
     </div>
 
 </template>
