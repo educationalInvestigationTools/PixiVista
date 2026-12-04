@@ -1,31 +1,48 @@
-import { onBeforeUnmount, type Ref } from "vue"
+import { onBeforeUnmount, type Ref } from 'vue'
+import {
+    clampAnchorFraction,
+    normalizeWheelDelta,
+    wheelZoomFactor,
+} from '@/plotComponent/presentation/plotComponent/utils/viewPortZoom'
+import { isZoomWheelGesture } from '@/plotComponent/presentation/plotComponent/utils/zoomModifiers'
 
-const ZOOM_SENSITIVITY = 0.001
-
-export function useWheelForZoom(htmlContainerRef: Ref<HTMLDivElement | null>, callback: (zoomFactor: number) => void) {
-
+export function useWheelForZoom(
+    htmlContainerRef: Ref<HTMLDivElement | null>,
+    onZoom: (factor: number, anchorFraction: number) => void,
+) {
     const wheelListenerOptions: AddEventListenerOptions = { passive: false }
-    function handleCanvasWheel(event: WheelEvent) {
+    const container = htmlContainerRef.value
 
-        if (event.ctrlKey) {
+    if (!container) {
+        return
+    }
+
+    const handleCanvasWheel = (event: WheelEvent) => {
+        if (!isZoomWheelGesture(event)) {
             return
         }
 
-        const canScroll = document.documentElement.scrollHeight > window.innerHeight
-        if (!canScroll) {
-            event.preventDefault()
-            const factor = Math.exp(-event.deltaY * ZOOM_SENSITIVITY)
-            callback(factor)
+        const rect = container.getBoundingClientRect()
+        if (rect.width <= 0) {
+            return
         }
+
+        const factor = wheelZoomFactor(
+            normalizeWheelDelta(event.deltaY, event.deltaMode, rect.height),
+        )
+        if (factor === null) {
+            return
+        }
+
+        const anchorFraction = clampAnchorFraction((event.clientX - rect.left) / rect.width)
+
+        event.preventDefault()
+        onZoom(factor, anchorFraction)
     }
 
-    if (htmlContainerRef.value !== null) {
-        htmlContainerRef.value.addEventListener('wheel', handleCanvasWheel, wheelListenerOptions)
-    }
+    container.addEventListener('wheel', handleCanvasWheel, wheelListenerOptions)
 
     onBeforeUnmount(() => {
-        if (htmlContainerRef.value) {
-            htmlContainerRef.value.removeEventListener('wheel', handleCanvasWheel, wheelListenerOptions)
-        }
+        container.removeEventListener('wheel', handleCanvasWheel, wheelListenerOptions)
     })
 }
