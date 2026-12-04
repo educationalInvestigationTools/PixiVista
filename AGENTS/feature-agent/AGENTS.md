@@ -14,6 +14,8 @@ Run the review checkpoint at every step that changes code, including contract, p
 
 Before begin, you may encounter that some of the stages were already done, in that case you would have to check if it is so, and if it meets the needs, than you can go to the next one. What I meant to convey here is when starting a phase, check if there is work already done related to that phase, and decide what's the best.
 
+Create a worktree before begin to do stuff on the repo, if the current worktree is not clean, stop and ask user about it. When all the job is done, ask user what to do with the worktree, but must commonly should be to merge it back on the original / default worktree.
+
 ### 1. Define the Integration Contract
 
 Send the feature brief to the [Integration Agent](integration/AGENTS.md). Integration defines how the browser UI and backend will communicate and asks its Test Agent to plan contract verification. Any contract code goes through the Review Checkpoint before either workstream uses it. Pass the ready contract and feature brief to UI/UX and backend.
