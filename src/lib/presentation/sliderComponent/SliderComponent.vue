@@ -1,21 +1,31 @@
 <script setup lang="ts">
-import EditableTimeReadout from "@/presentation/sliderComponent/EditableTimeReadout.vue";
-import HeaderComponent from "@/presentation/sliderComponent/HeaderComponent.vue";
-import TimeFormatSettingsButton from "@/presentation/sliderComponent/TimeFormatSettingsButton.vue";
-import type { SliderFormats, SliderReadoutKey, SliderViewPort } from "@/presentation/sliderComponent/types";
-import { useExclusivePointerDrag } from "@/presentation/utils/useExclusivePointerDrag";
-import { formatTimeValue, TIME_FORMAT_KIND, TIME_UNIT, type TimeFormat } from "@/utils/timeFormatters";
-import { computed, reactive, ref } from "vue";
+import EditableTimeReadout from '@/presentation/sliderComponent/EditableTimeReadout.vue'
+import HeaderComponent from '@/presentation/sliderComponent/HeaderComponent.vue'
+import TimeFormatSettingsButton from '@/presentation/sliderComponent/TimeFormatSettingsButton.vue'
+import type {
+    SliderFormats,
+    SliderReadoutKey,
+    SliderViewPort,
+} from '@/presentation/sliderComponent/types'
+import { useExclusivePointerDrag } from '@/presentation/utils/useExclusivePointerDrag'
+import {
+    formatTimeValue,
+    TIME_FORMAT_KIND,
+    TIME_UNIT,
+    type TimeFormat,
+} from '@/utils/timeFormatters'
+import { computed, reactive, ref } from 'vue'
 
 const UPDATE_VIEW_PORT_EVENT = 'update:viewPort'
 
 const props = defineProps<{
-    viewPortUpperBound: number,
-    currentViewPort: SliderViewPort,
+    viewPortUpperBound: number
+    currentViewPort: SliderViewPort
 }>()
 
-const emit: (event: typeof UPDATE_VIEW_PORT_EVENT, value: SliderViewPort) => void =
-    defineEmits([UPDATE_VIEW_PORT_EVENT])
+const emit: (event: typeof UPDATE_VIEW_PORT_EVENT, value: SliderViewPort) => void = defineEmits([
+    UPDATE_VIEW_PORT_EVENT,
+])
 
 const READOUT_LABELS = {
     length: 'Window Length',
@@ -37,25 +47,24 @@ function formatReadout(key: SliderReadoutKey, seconds: number): string {
     return formatTimeValue(seconds, formats[key])
 }
 
-
 const windowLengthSamples = computed(() => props.currentViewPort.lengthSeconds)
 
 function commitPosition(seconds: number) {
     emit(UPDATE_VIEW_PORT_EVENT, {
         currentPositionSeconds: seconds,
-        lengthSeconds: windowLengthSamples.value
+        lengthSeconds: windowLengthSamples.value,
     })
 }
 
 const viewPortCurrentSample = computed({
     get: () => props.currentViewPort.currentPositionSeconds,
-    set: commitPosition
+    set: commitPosition,
 })
 
 function commitLength(seconds: number) {
     emit(UPDATE_VIEW_PORT_EVENT, {
         currentPositionSeconds: viewPortCurrentSample.value,
-        lengthSeconds: seconds
+        lengthSeconds: seconds,
     })
 }
 
@@ -88,9 +97,7 @@ const { handlePointerDown } = useExclusivePointerDrag(currentSliderRef, {
     onMove: setCurrentPositionFromPointer,
 })
 
-const thumbWidth = 5
-const thumbPercent = (100 - thumbWidth) / 100
-
+const sliderProgress = computed(() => sliderPosition.value / 100)
 </script>
 <template>
     <div class="slider">
@@ -98,57 +105,90 @@ const thumbPercent = (100 - thumbWidth) / 100
             <div class="slider__row slider__row--info">
                 <HeaderComponent :headerText="'Start:'" :headerValue="formatReadout('start', 0)">
                     <template #settings>
-                        <TimeFormatSettingsButton label="Start" :format="formats.start" :value-seconds="0"
-                            @update:format="(format) => updateFormat('start', format)" />
+                        <TimeFormatSettingsButton
+                            label="Start"
+                            :format="formats.start"
+                            :value-seconds="0"
+                            @update:format="(format) => updateFormat('start', format)"
+                        />
                     </template>
                 </HeaderComponent>
 
-                <HeaderComponent :headerText="'End:'"
-                    :headerValue="formatReadout('end', props.viewPortUpperBound)">
+                <HeaderComponent
+                    :headerText="'End:'"
+                    :headerValue="formatReadout('end', props.viewPortUpperBound)"
+                >
                     <template #settings>
-                        <TimeFormatSettingsButton label="End" :format="formats.end"
+                        <TimeFormatSettingsButton
+                            label="End"
+                            :format="formats.end"
                             :value-seconds="props.viewPortUpperBound"
-                            @update:format="(format) => updateFormat('end', format)" />
+                            @update:format="(format) => updateFormat('end', format)"
+                        />
                     </template>
                 </HeaderComponent>
 
-                <HeaderComponent :headerText="`${READOUT_LABELS.length}:`"
-                    :headerValue="formatReadout('length', windowLengthSamples)">
+                <HeaderComponent
+                    :headerText="`${READOUT_LABELS.length}:`"
+                    :headerValue="formatReadout('length', windowLengthSamples)"
+                >
                     <template #settings>
-                        <TimeFormatSettingsButton :label="READOUT_LABELS.length" :format="formats.length"
+                        <TimeFormatSettingsButton
+                            :label="READOUT_LABELS.length"
+                            :format="formats.length"
                             :value-seconds="windowLengthSamples"
-                            @update:format="(format) => updateFormat('length', format)" />
+                            @update:format="(format) => updateFormat('length', format)"
+                        />
                     </template>
                     <template #value>
-                        <EditableTimeReadout :label="READOUT_LABELS.length" :format="formats.length"
-                            :value-seconds="windowLengthSamples" @commit="commitLength" />
+                        <EditableTimeReadout
+                            :label="READOUT_LABELS.length"
+                            :format="formats.length"
+                            :value-seconds="windowLengthSamples"
+                            @commit="commitLength"
+                        />
                     </template>
                 </HeaderComponent>
 
-                <HeaderComponent :headerText="`${READOUT_LABELS.position}:`"
-                    :headerValue="formatReadout('position', viewPortCurrentSample)">
+                <HeaderComponent
+                    :headerText="`${READOUT_LABELS.position}:`"
+                    :headerValue="formatReadout('position', viewPortCurrentSample)"
+                >
                     <template #settings>
-                        <TimeFormatSettingsButton :label="READOUT_LABELS.position" :format="formats.position"
+                        <TimeFormatSettingsButton
+                            :label="READOUT_LABELS.position"
+                            :format="formats.position"
                             :value-seconds="viewPortCurrentSample"
-                            @update:format="(format) => updateFormat('position', format)" />
+                            @update:format="(format) => updateFormat('position', format)"
+                        />
                     </template>
                     <template #value>
-                        <EditableTimeReadout :label="READOUT_LABELS.position" :format="formats.position"
-                            :value-seconds="viewPortCurrentSample" @commit="commitPosition" />
+                        <EditableTimeReadout
+                            :label="READOUT_LABELS.position"
+                            :format="formats.position"
+                            :value-seconds="viewPortCurrentSample"
+                            @commit="commitPosition"
+                        />
                     </template>
                 </HeaderComponent>
             </div>
 
             <div class="slider__row slider__row--slider">
-                <div class="slider__track-area" ref="currentSliderRef" @pointerdown="handlePointerDown"
-                    tabindex="0">
+                <div
+                    class="slider__track-area"
+                    ref="currentSliderRef"
+                    tabindex="0"
+                    :style="{ '--slider-progress': sliderProgress }"
+                >
                     <div class="slider__track"></div>
-                    <div class="slider__thumb"
-                        :style="{ marginLeft: sliderPosition * thumbPercent + '%', width: thumbWidth + '%' }">
-                    </div>
+                    <div
+                        class="slider__thumb-hit"
+                        aria-hidden="true"
+                        @pointerdown="handlePointerDown"
+                    ></div>
+                    <div class="slider__thumb" @pointerdown="handlePointerDown"></div>
                 </div>
             </div>
-
         </div>
     </div>
 </template>
@@ -194,14 +234,21 @@ const thumbPercent = (100 - thumbWidth) / 100
 }
 
 .slider__track-area {
+    --slider-thumb-width: calc(5% + 2px);
+    --slider-thumb-height: 20px;
+    --slider-thumb-inset: 1px;
+    --slider-thumb-left: calc(
+        var(--slider-thumb-inset) + var(--slider-progress) *
+            (100% - var(--slider-thumb-width) - 2 * var(--slider-thumb-inset))
+    );
+    --slider-thumb-centre: calc(var(--slider-thumb-left) + var(--slider-thumb-width) / 2);
+    --slider-thumb-hit-width: max(44px, var(--slider-thumb-width));
     position: relative;
-    display: flex;
-    align-items: center;
     height: 40px;
     background: var(--ui-panel-surface);
     border: 1px solid var(--ui-panel-border);
-    cursor: ew-resize;
-    touch-action: none;
+    cursor: default;
+    touch-action: pan-y pinch-zoom;
     -webkit-touch-callout: none;
 }
 
@@ -213,24 +260,47 @@ const thumbPercent = (100 - thumbWidth) / 100
 .slider__track {
     position: absolute;
     inset: 8px 10px;
-        border: 1px solid var(--ui-panel-border);
-    background: repeating-linear-gradient(90deg,
-            var(--ui-track-grid-dark),
-            var(--ui-track-grid-dark) 1px,
-            var(--ui-track-grid-light) 1px,
-            var(--ui-track-grid-light) 12px);
+    border: 1px solid var(--ui-panel-border);
+    background: repeating-linear-gradient(
+        90deg,
+        var(--ui-track-grid-dark),
+        var(--ui-track-grid-dark) 1px,
+        var(--ui-track-grid-light) 1px,
+        var(--ui-track-grid-light) 12px
+    );
 }
 
 .slider__thumb {
-    position: relative;
-    height: 18px;
+    position: absolute;
+    top: calc((100% - var(--slider-thumb-height)) / 2);
+    left: var(--slider-thumb-left);
+    box-sizing: border-box;
+    width: var(--slider-thumb-width);
+    height: var(--slider-thumb-height);
     border-radius: 2px;
     background: var(--ui-text-primary);
     border: 1px solid var(--ui-panel-border);
+    cursor: ew-resize;
+    touch-action: none;
+}
+
+.slider__thumb-hit {
+    position: absolute;
+    top: 0;
+    left: clamp(
+        calc(var(--slider-thumb-hit-width) / 2),
+        var(--slider-thumb-centre),
+        calc(100% - var(--slider-thumb-hit-width) / 2)
+    );
+    width: var(--slider-thumb-hit-width);
+    height: 100%;
+    transform: translateX(-50%);
+    cursor: ew-resize;
+    touch-action: none;
 }
 
 .slider__thumb::after {
-    content: "";
+    content: '';
     position: absolute;
     left: 50%;
     top: -6px;
