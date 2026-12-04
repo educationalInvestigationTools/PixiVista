@@ -3,6 +3,7 @@ import EditableTimeReadout from "@/presentation/sliderComponent/EditableTimeRead
 import HeaderComponent from "@/presentation/sliderComponent/HeaderComponent.vue";
 import TimeFormatSettingsButton from "@/presentation/sliderComponent/TimeFormatSettingsButton.vue";
 import type { SliderFormats, SliderReadoutKey, SliderViewPort } from "@/presentation/sliderComponent/types";
+import { useExclusivePointerDrag } from "@/presentation/utils/useExclusivePointerDrag";
 import { formatTimeValue, TIME_FORMAT_KIND, TIME_UNIT, type TimeFormat } from "@/utils/timeFormatters";
 import { computed, reactive, ref } from "vue";
 
@@ -82,27 +83,10 @@ function setCurrentPositionFromPointer(pointerX: number) {
     viewPortCurrentSample.value = nextStart
 }
 
-function startPointerDrag(e: PointerEvent, onPointerMove: (pointerX: number) => void) {
-
-    function onMove(event: PointerEvent) {
-        onPointerMove(event.clientX)
-    }
-
-    function onUp() {
-        window.removeEventListener("pointermove", onMove)
-        window.removeEventListener("pointerup", onUp)
-        window.removeEventListener("pointercancel", onUp)
-    }
-
-
-    window.addEventListener("pointermove", onMove)
-    window.addEventListener("pointerup", onUp)
-    window.addEventListener("pointercancel", onUp)
-}
-
-function startCurrentPositionInteraction(e: PointerEvent) {
-    startPointerDrag(e, setCurrentPositionFromPointer)
-}
+const { handlePointerDown } = useExclusivePointerDrag(currentSliderRef, {
+    onStart: () => currentSliderRef.value?.focus({ preventScroll: true }),
+    onMove: setCurrentPositionFromPointer,
+})
 
 const thumbWidth = 5
 const thumbPercent = (100 - thumbWidth) / 100
@@ -156,7 +140,7 @@ const thumbPercent = (100 - thumbWidth) / 100
             </div>
 
             <div class="slider__row slider__row--slider">
-                <div class="slider__track-area" ref="currentSliderRef" @pointerdown="startCurrentPositionInteraction"
+                <div class="slider__track-area" ref="currentSliderRef" @pointerdown="handlePointerDown"
                     tabindex="0">
                     <div class="slider__track"></div>
                     <div class="slider__thumb"
@@ -218,6 +202,7 @@ const thumbPercent = (100 - thumbWidth) / 100
     border: 1px solid var(--ui-panel-border);
     cursor: ew-resize;
     touch-action: none;
+    -webkit-touch-callout: none;
 }
 
 .slider__track-area:focus-visible {
