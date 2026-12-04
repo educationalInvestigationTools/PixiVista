@@ -5,7 +5,7 @@ import type { SizeData } from "@/core/types/sizeData"
 import type { GridDescription } from "@/debugComponents/labelsLayer/domain/types/gridDescription"
 import { LabelsGridLayout } from "@/debugComponents/labelsLayer/infrastructure/rendering/labelsGridLayout"
 import { generateRandomString } from "@/debugComponents/labelsLayer/utils/utils"
-import { LabelLayer } from "@/infrastructure/rendering/labelLayer/labelLayer"
+import { LabelLayer, LabelSizingModes } from "@/infrastructure/rendering/labelLayer/labelLayer"
 
 export class LabelsGridLayer extends RenderLayer<LabelsGridLayout> {
     labels: LabelLayer[][] = []
@@ -15,10 +15,13 @@ export class LabelsGridLayer extends RenderLayer<LabelsGridLayout> {
         for (let i = 0; i < gridDescription.columnsPerRow.length; i++) {
             this.labels.push([])
             for (let j = 0; j < gridDescription.columnsPerRow[i]!; j++) {
-                const labelLayer = new LabelLayer({
-                    text: generateRandomString(1, 100),
-                    textAlignment: 'left',
-                })
+                const labelLayer = new LabelLayer(
+                    {
+                        text: generateRandomString(1, 100),
+                        textAlignment: 'left',
+                    },
+                    LabelSizingModes.AutoFit,
+                )
                 this.container.addChild(labelLayer.container)
                 this.labels[i]!.push(labelLayer)
             }

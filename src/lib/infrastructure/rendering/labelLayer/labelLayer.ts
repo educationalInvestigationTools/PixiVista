@@ -2,33 +2,54 @@ import type { LayoutDesign } from "@/core/rendering/layoutDesign"
 import { RenderLayer } from "@/core/rendering/renderLayer"
 import type { Point2D } from "@/core/types/point2D"
 import type { SizeData } from "@/core/types/sizeData"
+import { SharedFontSizeResolver } from "@/infrastructure/rendering/labelLayer/fontFitting/sharedFontSizeResolver"
+import type { FontSizeSlot } from "@/infrastructure/rendering/labelLayer/fontFitting/types"
 import { LabelLayout } from "@/infrastructure/rendering/labelLayer/labelLayout"
 import type { LabelDescription, TextAlignments } from "@/infrastructure/rendering/labelLayer/types/types"
 import { MeasureText } from "@/infrastructure/rendering/labelLayer/utils/textMeasurement"
 import {Text} from 'pixi.js'
 
+export const LabelSizingModes = {
+    AutoFit: 'autoFit',
+    Shared: 'shared',
+} as const
+export type LabelSizingMode = (typeof LabelSizingModes)[keyof typeof LabelSizingModes]
+
 export class LabelLayer extends RenderLayer<LabelLayout> {
     private readonly labelDescription: LabelDescription
+    private readonly sizingMode: LabelSizingMode
     private textGraphics?: Text
-    private measureText = new MeasureText()
+    private readonly measureText = new MeasureText()
+    private readonly fontSizeResolver = new SharedFontSizeResolver(this.measureText)
     private _customFontSize?: number
     private _fittedFontSize?: number
 
-    constructor(labelDescription: LabelDescription) {
+    constructor(labelDescription: LabelDescription, sizingMode: LabelSizingMode) {
         super(new LabelLayout())
         this.labelDescription = labelDescription
+        this.sizingMode = sizingMode
+    }
+
+    get Text(): string {
+        return this.labelDescription.text
+    }
+
+    buildFontSizeSlot(): FontSizeSlot {
+        return {
+            text: this.labelDescription.text,
+            alignment: this.labelDescription.textAlignment,
+            box: { width: this.layoutDesign.width, height: this.layoutDesign.height },
+            minFontSize: this.layoutDesign.minFontSize,
+            maxFontSize: this.layoutDesign.maxFontSize,
+        }
     }
 
     private setFittedFontSize() {
-        const { text: labelText, textAlignment } = this.labelDescription
-
-        const fittedFontSize = this.measureText.resolveLargestFittedFontSize(
-            labelText,
-            textAlignment,
-            { width: this.layoutDesign.width, height: this.layoutDesign.height },
-            { min: this.layoutDesign.minFontSize, max: this.layoutDesign.maxFontSize },
-        )
-        this._fittedFontSize = fittedFontSize
+        if (this.sizingMode === LabelSizingModes.Shared) {
+            return
+        }
+        const result = this.fontSizeResolver.resolve([this.buildFontSizeSlot()])
+        this._fittedFontSize = result.fontSize
     }
 
     protected _draw(): void {
@@ -38,12 +59,11 @@ export class LabelLayer extends RenderLayer<LabelLayout> {
             return
         }
         const { text: labelText, textAlignment } = this.labelDescription
-        if (this._fittedFontSize === undefined) {
+        const fontSize = this._customFontSize ?? this._fittedFontSize
+        if (fontSize === undefined) {
             return
         }
-        const fontToUse =
-            this._customFontSize === undefined ? this._fittedFontSize : this._customFontSize
-        const text = this.buildText(labelText, fontToUse, textAlignment)
+        const text = this.buildText(labelText, fontSize, textAlignment)
         text.x = this.resolveTextX(text.width, textAlignment)
         text.y = this.layoutDesign.centeredY(text.height)
 
@@ -56,11 +76,11 @@ export class LabelLayer extends RenderLayer<LabelLayout> {
     }
 
     set CustomFontSize(fontSize: number | undefined) {
+        if (this._customFontSize === fontSize) {
+            return
+        }
         this._customFontSize = fontSize
-    }
-
-    get FittedFontSize(): number | undefined {
-        return this._fittedFontSize
+        this._needsRendering = true
     }
 
     protected _updatePosition(positionData: Point2D): void {
@@ -73,6 +93,9 @@ export class LabelLayer extends RenderLayer<LabelLayout> {
     }
 
     public updateText(text: string) {
+        if (text === this.labelDescription.text) {
+            return
+        }
         this.labelDescription.text = text
         this.setFittedFontSize()
         this._needsRendering = true

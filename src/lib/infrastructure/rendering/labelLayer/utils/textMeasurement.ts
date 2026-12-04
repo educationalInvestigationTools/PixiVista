@@ -1,11 +1,11 @@
 import { CanvasTextMetrics, TextStyle } from 'pixi.js'
 import type { TextAlignments } from '@/infrastructure/rendering/labelLayer/types/types.ts'
 import type { SizeData } from '@/core/types/sizeData'
-import type { MinMaxValues } from '@/plotComponent/application/types/minMaxValues'
+import type { FontSizeMeasurementPort } from '@/infrastructure/rendering/labelLayer/fontFitting/types'
 import { themeManager } from '@/infrastructure/themes/themeManager'
 
 const LABEL_FONT_WEIGHT = 'bold'
-export class MeasureText {
+export class MeasureText implements FontSizeMeasurementPort {
     private textStyleByFontSizeAndAlignment = new Map<string, TextStyle>()
     resolveTextStyle(fontSize: number, textAlignment: TextAlignments): TextStyle {
         const cacheKey = `${fontSize}-${textAlignment}`
@@ -25,44 +25,11 @@ export class MeasureText {
         return textStyle
     }
 
-    private canTextFit(
-        textValue: string,
-        fontSize: number,
-        textAlignment: TextAlignments,
-        sizeData: SizeData,
-    ): boolean {
+    measure(text: string, fontSize: number, alignment: TextAlignments): SizeData {
         const measuredText = CanvasTextMetrics.measureText(
-            textValue,
-            this.resolveTextStyle(fontSize, textAlignment),
+            text,
+            this.resolveTextStyle(fontSize, alignment),
         )
-        const fits = measuredText.width <= sizeData.width && measuredText.height <= sizeData.height
-        return fits
-    }
-
-    resolveLargestFittedFontSize(
-        textValue: string,
-        textAlignment: TextAlignments,
-        sizeData: SizeData,
-        minMaxFontSize: MinMaxValues,
-    ): number | undefined {
-        const minFontSize = minMaxFontSize.min
-        const maxFontSize = minMaxFontSize.max
-        if (!this.canTextFit(textValue, minFontSize, textAlignment, sizeData)) {
-            return undefined
-        }
-
-        let low = minFontSize
-        let high = Math.max(low, maxFontSize)
-
-        while (low < high) {
-            const mid = Math.ceil((low + high) / 2)
-            if (this.canTextFit(textValue, mid, textAlignment, sizeData)) {
-                low = mid
-                continue
-            }
-            high = mid - 1
-        }
-
-        return low
+        return { width: measuredText.width, height: measuredText.height }
     }
 }
