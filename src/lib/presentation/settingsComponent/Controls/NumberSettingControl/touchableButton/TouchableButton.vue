@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { usePressAndHold } from '@/presentation/utils/usePressAndHold';
 
 const props = defineProps<{
     isPositive: boolean
@@ -10,47 +11,27 @@ const emit = defineEmits<{
 }>()
 
 const direction = computed(() => props.isPositive ? 1 : -1)
+const ariaLabel = computed(() => props.isPositive ? 'Increase value' : 'Decrease value')
 
-function handleClick(direction: number, event: MouseEvent) {
+const { targetRef: buttonRef, handlePointerDown } = usePressAndHold({
+    onPress: () => emit('buttonPressed', direction.value),
+})
+
+function isPointerGeneratedClick(event: MouseEvent) {
+    return event instanceof PointerEvent && event.pointerType !== ''
+}
+
+function handleClick(event: MouseEvent) {
     if (event.detail !== 0) return
-    emit('buttonPressed', direction)
+    if (isPointerGeneratedClick(event)) return
+    emit('buttonPressed', direction.value)
 }
-
-const HOLD_DELAY_MS = 300
-const HOLD_INTERVAL_MS = 60
-
-let holdTimeout: ReturnType<typeof window.setTimeout> | null = null
-let holdInterval: ReturnType<typeof window.setInterval> | null = null
-
-function stopAdjust() {
-    if (holdTimeout !== null) {
-        window.clearTimeout(holdTimeout)
-        holdTimeout = null
-    }
-
-    if (holdInterval !== null) {
-        window.clearInterval(holdInterval)
-        holdInterval = null
-    }
-}
-
-function startAdjust(direction: number) {
-    stopAdjust()
-    emit('buttonPressed', direction)
-
-    holdTimeout = window.setTimeout(() => {
-        holdInterval = window.setInterval(() => {
-            emit('buttonPressed', direction)
-        }, HOLD_INTERVAL_MS)
-    }, HOLD_DELAY_MS)
-}
-
 </script>
 
 <template>
 
-    <button class="number-control__button" type="button" aria-label="Decrease value" @contextmenu.prevent @pointerdown="startAdjust(direction)"
-        @pointerup="stopAdjust" @pointerleave="stopAdjust" @pointercancel="stopAdjust" @click="handleClick(-1, $event)">
+    <button ref="buttonRef" class="number-control__button" type="button" :aria-label="ariaLabel" @contextmenu.prevent
+        @pointerdown="handlePointerDown" @click="handleClick">
         {{ props.isPositive ? '+' : '-' }}
     </button>
 
@@ -66,6 +47,10 @@ function startAdjust(direction: number) {
     cursor: pointer;
     font-size: 16px;
     line-height: 1;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
 }
 
 .number-control__button:disabled {

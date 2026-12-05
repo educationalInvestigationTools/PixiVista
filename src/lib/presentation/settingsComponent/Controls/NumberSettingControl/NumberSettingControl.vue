@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue';
 import SettingRow from '@/presentation/settingsComponent/SettingRow.vue';
 import TouchableButton from '@/presentation/settingsComponent/Controls/NumberSettingControl/touchableButton/TouchableButton.vue';
+import { useNumberSettingControl } from '@/presentation/settingsComponent/Controls/NumberSettingControl/useNumberSettingControl';
 
 const props = defineProps<{
     label: string
@@ -15,72 +15,33 @@ const emit = defineEmits<{
     (e: 'update:value', value: number): void
 }>()
 
-function clamp(value: number, min: number, max: number) {
-    return Math.min(max, Math.max(min, value))
-}
-
-
-const stepSize = computed(() => {
-    const range = props.max - props.min
-    if (range === 0) return 0
-    const step = range / 100
-    return step === 0 ? 1 : step
+const {
+    sliderRef,
+    currentValue,
+    displayValue,
+    fillPercent,
+    ariaLabel,
+    adjustValue,
+    handlePointerDown,
+    handleKeydown,
+} = useNumberSettingControl({
+    value: () => props.value,
+    label: () => props.label,
+    min: () => props.min,
+    max: () => props.max,
+    format: () => props.format,
+    onUpdate: (value) => emit('update:value', value),
 })
-
-function adjustValue(direction: number) {
-
-    const step = stepSize.value
-    if (step === 0) return
-
-    const value = props.value + step * direction
-    const rounded = Math.round(value * 1000000) / 1000000
-    const next = clamp(rounded, props.min, props.max)
-
-    if (next !== props.value) {
-        emit('update:value', next)
-    }
-}
-
-
-const inputStep = computed(() => {
-    const step = stepSize.value
-    if (step === 0) return 1
-    return step
-})
-
-const displayValue = computed(() => {
-    if (props.format) {
-        return props.format(props.value)
-    }
-    return props.value.toFixed(2)
-})
-
-const fillPercent = computed(() => {
-    const range = props.max - props.min
-    if (range === 0) return 0
-    const raw = ((props.value - props.min) / range) * 100
-    return clamp(raw, 0, 100)
-})
-
-function handleRangeInput(event: Event) {
-    const target = event.target as HTMLInputElement | null
-    if (!target) return
-    const raw = Number(target.value)
-    const next = clamp(raw, props.min, props.max)
-    if (next !== props.value) {
-        emit('update:value', next)
-    }
-}
-
 </script>
 
 <template>
     <SettingRow :label="props.label">
         <div class="number-control">
             <TouchableButton :isPositive="false" @buttonPressed="adjustValue"></TouchableButton>
-            <div class="number-control__slider" :style="{ '--fill-percent': fillPercent + '%' }">
-                <input class="number-control__range" type="range" :min="props.min" :max="props.max" :step="inputStep"
-                    :value="props.value" @input="handleRangeInput" />
+            <div ref="sliderRef" class="number-control__slider" role="slider" tabindex="0" :aria-label="ariaLabel"
+                :aria-valuemin="props.min" :aria-valuemax="props.max" :aria-valuenow="currentValue"
+                :aria-valuetext="displayValue" :style="{ '--fill-percent': fillPercent + '%' }"
+                @pointerdown="handlePointerDown" @keydown="handleKeydown">
                 <span class="number-control__value">{{ displayValue }}</span>
             </div>
             <TouchableButton :isPositive="true" @buttonPressed="adjustValue"></TouchableButton>
@@ -112,21 +73,14 @@ function handleRangeInput(event: Event) {
             var(--ui-panel-bg) 100%);
     border: 1px solid var(--ui-panel-border);
     overflow: hidden;
+    cursor: ew-resize;
+    touch-action: pan-y pinch-zoom;
+    -webkit-touch-callout: none;
+    user-select: none;
+    -webkit-user-select: none;
 }
 
-.number-control__range {
-    position: absolute;
-    inset: 0;
-    appearance: none;
-    background: transparent;
-    cursor: pointer;
-    padding: 0;
-    margin: 0;
-    opacity: 0;
-}
-
-
-.number-control__slider:focus-within {
+.number-control__slider:focus-visible {
     outline: 1px solid var(--ui-focus-color);
     outline-offset: 2px;
 }
