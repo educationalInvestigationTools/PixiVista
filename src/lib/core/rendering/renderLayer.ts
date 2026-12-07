@@ -44,6 +44,10 @@ export abstract class RenderLayer<LayoutData extends LayoutDesign> {
     }
     protected abstract _updatePosition(positionData: Point2D): void
 
+    protected get hasPendingSize(): boolean {
+        return this._pendingSize !== null
+    }
+
     requestSize(sizeData: SizeData) {
         if (
             this.layoutDesign.width === sizeData.width &&

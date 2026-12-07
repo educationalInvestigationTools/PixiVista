@@ -47,23 +47,51 @@ export class ChannelsLayer extends RenderLayer<ChannelsLayerLayout> {
 
     addChannels(labels: string[]) {
         for (const label of labels) {
-            const channelLayer = new ChannelLayer(label)
-            this.channels.set(label, channelLayer)
-            this.container.addChild(channelLayer.container)
+            this.addChannelLayer(label)
         }
         this._updateChannels()
         this._needsRendering = true
     }
 
     removeChannel(label: string) {
-        const channelLayer = this.getByLabel(label)
-        if (channelLayer) {
-            this.container.removeChild(channelLayer.container)
-            this.channels.delete(label)
-            channelLayer.destroy()
-            this._updateChannels()
+        if (!this.removeChannelLayer(label)) return
+        this._updateChannels()
+        this._needsRendering = true
+    }
+
+    applyVisibilityChanges(changes: ReadonlyMap<string, boolean>): boolean {
+        let changed = false
+        for (const [label, visible] of changes) {
+            const exists = this.channels.has(label)
+            if (visible && !exists) {
+                this.addChannelLayer(label)
+                changed = true
+            } else if (!visible && exists) {
+                this.removeChannelLayer(label)
+                changed = true
+            }
+        }
+
+        if (changed) {
             this._needsRendering = true
         }
+        return changed
+    }
+
+    private addChannelLayer(label: string) {
+        const channelLayer = new ChannelLayer(label)
+        this.channels.set(label, channelLayer)
+        this.container.addChild(channelLayer.container)
+    }
+
+    private removeChannelLayer(label: string): boolean {
+        const channelLayer = this.getByLabel(label)
+        if (!channelLayer) return false
+
+        this.container.removeChild(channelLayer.container)
+        this.channels.delete(label)
+        channelLayer.destroy()
+        return true
     }
 
     private _updateChannels() {

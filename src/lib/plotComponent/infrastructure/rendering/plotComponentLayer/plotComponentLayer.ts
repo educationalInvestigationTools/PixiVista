@@ -8,9 +8,34 @@ import { PlotComponentLayout } from "@/plotComponent/infrastructure/rendering/pl
 
 export class PlotComponentLayer extends RenderLayer<PlotComponentLayout> {
     readonly channelsLayer: ChannelsLayer
+    private readonly pendingVisibility = new Map<string, boolean>()
 
     get Children(): RenderLayer<LayoutDesign>[] {
         return [this.channelsLayer]
+    }
+
+    requestVisibility(label: string, visible: boolean) {
+        this.pendingVisibility.set(label, visible)
+    }
+
+    Draw(): void {
+        const visibilityChanged = this.applyPendingVisibility()
+        if (visibilityChanged && !this.hasPendingSize) {
+            this.updateSize({
+                width: this.layoutDesign.width,
+                height: this.layoutDesign.height,
+            })
+        }
+
+        super.Draw()
+    }
+
+    private applyPendingVisibility(): boolean {
+        if (this.pendingVisibility.size === 0) return false
+
+        const changes = new Map(this.pendingVisibility)
+        this.pendingVisibility.clear()
+        return this.channelsLayer.applyVisibilityChanges(changes)
     }
 
     updateSignalsData(signals: OneDimNormalizedSignal[]) {
