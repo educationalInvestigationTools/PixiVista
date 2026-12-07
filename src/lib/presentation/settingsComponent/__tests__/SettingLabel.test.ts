@@ -41,6 +41,38 @@ function mountLabel(description?: string): Fixture {
     return fixture
 }
 
+type TwoLabelsFixture = Fixture & {
+    readonly triggers: [HTMLButtonElement, HTMLButtonElement]
+}
+
+function mountTwoLabels(): TwoLabelsFixture {
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    const app = createApp({
+        render: () => h('div', [
+            h(SettingLabel, { label: 'First label', description: 'First description.' }),
+            h(SettingLabel, { label: 'Second label', description: 'Second description.' }),
+        ]),
+    })
+    app.mount(container)
+
+    const triggers = container.querySelectorAll<HTMLButtonElement>('.setting-label--interactive')
+    assert.equal(triggers.length, 2)
+
+    const fixture: TwoLabelsFixture = {
+        container,
+        triggers: [triggers[0]!, triggers[1]!],
+        destroy() {
+            app.unmount()
+            container.remove()
+        },
+    }
+
+    fixtures.push(fixture)
+    return fixture
+}
+
 function triggerOf(container: HTMLElement): HTMLButtonElement {
     const trigger = container.querySelector<HTMLButtonElement>('.setting-label--interactive')
     assert.ok(trigger)
@@ -49,6 +81,10 @@ function triggerOf(container: HTMLElement): HTMLButtonElement {
 
 function hasTooltip(): boolean {
     return document.body.querySelector('.setting-label__tooltip') !== null
+}
+
+function countTooltips(): number {
+    return document.body.querySelectorAll('.setting-label__tooltip').length
 }
 
 function tooltipOf(): HTMLElement {
@@ -212,5 +248,125 @@ describe('SettingLabel', () => {
 
         assert.equal(event.defaultPrevented, false)
         assert.equal(hasTooltip(), false)
+    })
+
+    it('moves focus to the hovered label so keyboard activation targets it', async () => {
+        const fixture = mountTwoLabels()
+        const [first, second] = fixture.triggers
+
+        first.dispatchEvent(clickEvent())
+        first.focus()
+        await nextTick()
+
+        assert.equal(document.activeElement, first)
+        assert.equal(countTooltips(), 1)
+
+        second.dispatchEvent(pointerEvent('pointerenter', 'mouse'))
+        await nextTick()
+
+        assert.equal(document.activeElement, second)
+        assert.equal(second.classList.contains('setting-label--active'), true)
+        assert.equal(countTooltips(), 1)
+
+        second.dispatchEvent(clickEvent())
+        await nextTick()
+
+        assert.equal(document.activeElement, second)
+        assert.equal(countTooltips(), 1)
+        assert.match(tooltipOf().textContent ?? '', /Second label/)
+        assert.equal(first.getAttribute('aria-expanded'), 'false')
+        assert.equal(second.getAttribute('aria-expanded'), 'true')
+    })
+
+    it('does not steal focus from a control outside the labels', async () => {
+        const fixture = mountLabel(DESCRIPTION)
+        const trigger = triggerOf(fixture.container)
+        const control = document.createElement('button')
+        document.body.append(control)
+        control.focus()
+
+        trigger.dispatchEvent(pointerEvent('pointerenter', 'mouse'))
+        await nextTick()
+
+        assert.equal(document.activeElement, control)
+        assert.equal(trigger.classList.contains('setting-label--active'), true)
+    })
+
+    it('clears pointer focus when the pointer leaves the label', async () => {
+        const fixture = mountLabel(DESCRIPTION)
+        const trigger = triggerOf(fixture.container)
+
+        trigger.dispatchEvent(pointerEvent('pointerenter', 'mouse'))
+        await nextTick()
+        assert.equal(document.activeElement, trigger)
+
+        trigger.dispatchEvent(pointerEvent('pointerleave', 'mouse'))
+        await nextTick()
+
+        assert.equal(document.activeElement === trigger, false)
+    })
+
+    it('does not activate a label from a keyboard after the pointer leaves', async () => {
+        const fixture = mountTwoLabels()
+        const [first] = fixture.triggers
+
+        first.dispatchEvent(pointerEvent('pointerenter', 'mouse'))
+        first.dispatchEvent(pointerEvent('pointerdown', 'mouse'))
+        first.dispatchEvent(clickEvent())
+        await nextTick()
+        assert.equal(countTooltips(), 1)
+
+        first.dispatchEvent(pointerEvent('pointerleave', 'mouse'))
+        await nextTick()
+
+        assert.equal(document.activeElement === first, false)
+        assert.equal(countTooltips(), 1)
+    })
+
+    it('keeps keyboard focus when the pointer crosses the label', async () => {
+        const fixture = mountLabel(DESCRIPTION)
+        const trigger = triggerOf(fixture.container)
+
+        trigger.focus()
+        trigger.dispatchEvent(pointerEvent('pointerenter', 'mouse'))
+        trigger.dispatchEvent(pointerEvent('pointerleave', 'mouse'))
+        await nextTick()
+
+        assert.equal(document.activeElement, trigger)
+    })
+
+    it('clears focus from a pointer click when the pointer leaves', async () => {
+        const fixture = mountLabel(DESCRIPTION)
+        const trigger = triggerOf(fixture.container)
+
+        trigger.dispatchEvent(pointerEvent('pointerdown', 'mouse'))
+        trigger.dispatchEvent(clickEvent())
+        trigger.focus()
+        await nextTick()
+
+        trigger.dispatchEvent(pointerEvent('pointerleave', 'mouse'))
+        await nextTick()
+
+        assert.equal(document.activeElement === trigger, false)
+    })
+
+    it('closes the open tooltip on Escape after focus moved to another label', async () => {
+        const fixture = mountTwoLabels()
+        const [first, second] = fixture.triggers
+
+        first.dispatchEvent(clickEvent())
+        first.focus()
+        await nextTick()
+        assert.equal(countTooltips(), 1)
+
+        second.dispatchEvent(pointerEvent('pointerenter', 'mouse'))
+        await nextTick()
+        assert.equal(document.activeElement, second)
+
+        const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+        second.dispatchEvent(event)
+        await nextTick()
+
+        assert.equal(countTooltips(), 0)
     })
 })
