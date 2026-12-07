@@ -11,8 +11,8 @@ export class PixiRenderer {
     private proportion = 0.5
     app: Application
 
-    private _resizeId: number | null = null
-    private _pendingSize: SizeData | null = null
+    private _appliedSize: SizeData | null = null
+    private _appliedProportion: number | null = null
 
     constructor(canvas: HTMLCanvasElement) {
         this._canvas = canvas
@@ -54,27 +54,38 @@ export class PixiRenderer {
         }
     }
 
-    async updateResolutionProportion(proportion: number) {
-        this.proportion = proportion
-        const sizeData = this.sizeData()
-        await this.resize(sizeData)
+    /**
+     * O(1) state write. The renderer is resized by applyPendingState() from
+     * the render tick, once per frame, so setting handlers never block input.
+     */
+    setResolutionProportion(proportion: number): void {
+        this.proportion = Math.min(1, Math.max(0, proportion))
     }
 
-    async resize(sizeData: SizeData) {
-        this._pendingSize = sizeData
-        if (this._resizeId !== null) {
-            cancelAnimationFrame(this._resizeId)
-        }
+    /**
+     * Applies the latest size/resolution to the renderer. Called from the
+     * render tick before the layer draw, so Pixi's own render (LOW priority
+     * on the same tick) draws the resized canvas in the same frame.
+     */
+    applyPendingState(sizeData: SizeData): void {
+        const { width, height } = sizeData
+        if (width <= 0 || height <= 0) return
 
-        this._resizeId = requestAnimationFrame(() => {
-            const { width, height } = this._pendingSize!
-            const maxResolution = this.getMaxSafeResolution(width, height)
-            const minResolution = 0
-            const resolution = minResolution + (maxResolution - minResolution) * this.proportion
-            this.app.renderer.resize(width, height, resolution)
-            this.app.render()
-            this._resizeId = null
-        })
+        const sizeChanged =
+            this._appliedSize === null ||
+            this._appliedSize.width !== width ||
+            this._appliedSize.height !== height
+        const proportionChanged =
+            this._appliedProportion === null || this._appliedProportion !== this.proportion
+        if (!sizeChanged && !proportionChanged) return
+
+        const maxResolution = this.getMaxSafeResolution(width, height)
+        if (!Number.isFinite(maxResolution) || maxResolution <= 0) return
+
+        const resolution = maxResolution * this.proportion
+        this.app.renderer.resize(width, height, resolution)
+        this._appliedSize = { width, height }
+        this._appliedProportion = this.proportion
     }
 
     sizeData(): SizeData {

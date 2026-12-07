@@ -1,10 +1,6 @@
 
 import { GetPerformanceMetrics } from '@/application/querys/getPerformanceMetrics'
 import {
-    ResizeCommandEventLabel,
-    type ResizeCommand,
-} from '@/application/commands/resizeCommand'
-import {
     DestroyCommandEventLabel,
     type DestroyCommand,
 } from '@/application/commands/destroyCommand'
@@ -12,6 +8,8 @@ import type { LayoutDesign } from '@/core/rendering/layoutDesign'
 import type { RenderLayer } from '@/core/rendering/renderLayer'
 import { PixiRenderer } from '@/core/rendering/pixiRenderer'
 import type { PerformanceMetrics } from '@/core/types/performanceMetrics'
+import type { SizeData } from '@/core/types/sizeData'
+import { UPDATE_PRIORITY } from 'pixi.js'
 import type { EventMediator } from '@/utils/eventMediator'
 import { ChangeCanvasResolutionCommandLabel, type ChangeCanvasResolutionCommand } from '@/application/commands/changeCanvasResolutionCommand'
 import { themes } from '@/infrastructure/themes/theme'
@@ -28,16 +26,16 @@ export class RenderManager {
         htmlElement.appendChild(canvas)
         this.pixiRenderer = new PixiRenderer(canvas)
         this.eventMediator = eventMediator
-        this.eventMediator.addHandler<ResizeCommand>(
-            ResizeCommandEventLabel,
-            async (command) => await this.pixiRenderer.resize(command.sizeData),
-        )
         this.eventMediator.addHandler<DestroyCommand>(DestroyCommandEventLabel, async () =>
             this.pixiRenderer.destroy(),
         )
-        this.eventMediator.addHandler<ChangeCanvasResolutionCommand>(ChangeCanvasResolutionCommandLabel, async (command) => {
-            await this.pixiRenderer.updateResolutionProportion(command.proportion)
-        })
+        this.eventMediator.addHandler<ChangeCanvasResolutionCommand>(
+            ChangeCanvasResolutionCommandLabel,
+            async (command) => {
+                // O(1): the tick applies the pending resolution before drawing.
+                this.pixiRenderer.setResolutionProportion(command.proportion)
+            },
+        )
 
 
     }
@@ -51,24 +49,42 @@ export class RenderManager {
         })
         const componentLayer = componentRenderLayer
         this.pixiRenderer.app.stage.addChild(componentLayer.container)
+
+        let frameStart = 0
+        let frameSizeData: SizeData | null = null
+
+        // Pre-render at NORMAL priority, before Pixi's LOW-priority render.
+        // A pending resize is therefore drawn immediately and never leaves a
+        // cleared canvas for a frame.
         this.pixiRenderer.app.ticker.add(() => {
-            const sizeData = this.sizeData
-            const timeStart = performance.now()
+            frameStart = performance.now()
+            frameSizeData = this.sizeData
+            this.pixiRenderer.applyPendingState(frameSizeData)
             componentLayer.Draw()
-            const timeEnd = performance.now()
-            const windowDevicePixelRatio = this.pixiRenderer.resolution
-            const performanceMetrics: PerformanceMetrics = {
-                renderTimeMs: timeEnd - timeStart,
-                sizeData: {
-                    width: sizeData.width,
-                    height: sizeData.height,
-                },
-                resolution: windowDevicePixelRatio,
-                refreshRateFps: this.pixiRenderer.app.ticker.FPS,
-                observedAt: new Date()
-            }
-            this.eventMediator.publish(new GetPerformanceMetrics(performanceMetrics))
         })
+
+        // Post-render at UTILITY priority, after Pixi's LOW-priority render.
+        // Measures the whole rendering step: size read, pending state apply,
+        // layer draw, and Pixi's render pass.
+        this.pixiRenderer.app.ticker.add(
+            () => {
+                if (frameSizeData === null) return
+
+                const performanceMetrics: PerformanceMetrics = {
+                    renderTimeMs: performance.now() - frameStart,
+                    sizeData: {
+                        width: frameSizeData.width,
+                        height: frameSizeData.height,
+                    },
+                    resolution: this.pixiRenderer.resolution,
+                    refreshRateFps: this.pixiRenderer.app.ticker.FPS,
+                    observedAt: new Date(),
+                }
+                this.eventMediator.publish(new GetPerformanceMetrics(performanceMetrics))
+            },
+            undefined,
+            UPDATE_PRIORITY.UTILITY,
+        )
     }
 
     get sizeData() {
