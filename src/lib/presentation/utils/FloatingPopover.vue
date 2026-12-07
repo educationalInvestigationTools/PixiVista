@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { useFloating, offset, flip, shift, autoUpdate, type Placement } from '@floating-ui/vue';
+import { type Placement } from '@floating-ui/vue';
 import { onClickOutside } from '@vueuse/core';
+import { useFloatingPosition } from '@/presentation/utils/useFloatingPosition';
 
 const props = withDefaults(defineProps<{
     placement?: Placement;
@@ -15,14 +16,9 @@ const isOpen = ref(false);
 const triggerRef = ref<HTMLElement | null>(null);
 const menuRef = ref<HTMLElement | null>(null);
 
-const { floatingStyles } = useFloating(triggerRef, menuRef, {
+const floatingStyles = useFloatingPosition(triggerRef, menuRef, {
     placement: props.placement,
-    whileElementsMounted: autoUpdate,
-    middleware: [
-        offset(props.offsetValue),
-        flip(),
-        shift()
-    ],
+    offsetValue: props.offsetValue,
 });
 
 const toggle = () => { isOpen.value = !isOpen.value };

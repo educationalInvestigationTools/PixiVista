@@ -4,6 +4,7 @@ import { computed, ref } from 'vue';
 import SettingsComponent from '@/presentation/settingsComponent/SettingsComponent.vue';
 import type { AnyChoice, AnyUpdateChoice } from '@/presentation/settingsComponent/settingsChoice';
 import { ChoiceTreeNode, type SettingsTreeNode, LabelTreeNode } from '@/presentation/settingsComponent/settingsTreeNodes';
+import { commonSettingDescriptions } from '@/presentation/settingsComponent/settingDescriptions';
 
 type SettingsTreeBlueprintNode =
     | {
@@ -121,13 +122,13 @@ function createRandomSettingsBlueprint(): SettingsTreeBlueprintNode[] {
                 createChoiceBlueprint(showMetricsSettingId, () => ({
                     id: showMetricsSettingId,
                     label: 'Metrics',
-                    description: 'Shows the performance metrics panel with frame rate and render timings.',
+                    description: commonSettingDescriptions.metrics,
                     value: showMetricsPanel.value,
                 })),
                 createChoiceBlueprint(showAnnotationsSettingId, () => ({
                     id: showAnnotationsSettingId,
                     label: 'Annotations',
-                    description: 'Shows the annotations panel where notes and markers are listed.',
+                    description: commonSettingDescriptions.annotations,
                     value: showAnnotationsPanel.value,
                 })),
             ]),
@@ -250,7 +251,7 @@ function createRandomSettingsBlueprint(): SettingsTreeBlueprintNode[] {
                 createChoiceBlueprint(heightPerChannelSettingId, () => ({
                     id: heightPerChannelSettingId,
                     label: 'Height / channel',
-                    description: 'Height in pixels reserved for each signal channel. Larger values give every signal more vertical room.',
+                    description: commonSettingDescriptions.heightPerChannel,
                     value: heightPerChannel.value,
                     min: 60,
                     max: 600,
@@ -268,7 +269,7 @@ function createRandomSettingsBlueprint(): SettingsTreeBlueprintNode[] {
                 createChoiceBlueprint(themeSettingId, () => ({
                     id: themeSettingId,
                     label: 'Light theme',
-                    description: 'Switches the whole interface between the dark and light color themes.',
+                    description: commonSettingDescriptions.theme,
                     value: isLightTheme.value,
                 })),
             ]),
@@ -290,7 +291,7 @@ function createChoiceBlueprint(id: string, buildChoice: () => AnyChoice): Settin
 function createLabelBlueprint(
     label: string,
     children: SettingsTreeBlueprintNode[],
-    description = DEFAULT_GROUP_DESCRIPTION,
+    description: string,
 ): SettingsTreeBlueprintNode {
     return {
         kind: 'label',
@@ -315,7 +316,11 @@ function createRandomizedBlueprintNodes(nodes: SettingsTreeBlueprintNode[], dept
         }
 
         const nextChildren = depth === 1 ? bucket : createRandomizedBlueprintNodes(bucket, depth + 1)
-        return createLabelBlueprint(pickRandom(randomSettingsGroupLabels), nextChildren)
+        return createLabelBlueprint(
+            pickRandom(randomSettingsGroupLabels),
+            nextChildren,
+            DEFAULT_GROUP_DESCRIPTION,
+        )
     })
 }
 

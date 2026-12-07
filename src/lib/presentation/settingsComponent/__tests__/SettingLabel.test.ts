@@ -135,7 +135,15 @@ describe('SettingLabel', () => {
         assert.ok(label)
         assert.equal(label.tagName, 'SPAN')
         assert.equal(label.textContent?.trim(), 'Channel height')
-        assert.equal(fixture.container.querySelector('.setting-label--interactive') !== null, false)
+        assert.ok(fixture.container.querySelector('.setting-label--interactive') === null)
+        assert.equal(hasTooltip(), false)
+    })
+
+    it('renders a plain span when the description is empty', () => {
+        const fixture = mountLabel('')
+
+        assert.ok(fixture.container.querySelector('.setting-label'))
+        assert.ok(fixture.container.querySelector('.setting-label--interactive') === null)
         assert.equal(hasTooltip(), false)
     })
 
@@ -168,6 +176,7 @@ describe('SettingLabel', () => {
         assert.equal(hasTooltip(), false)
         assert.equal(trigger.getAttribute('aria-expanded'), 'false')
         assert.equal(trigger.getAttribute('aria-controls'), null)
+        assert.equal(trigger.getAttribute('aria-describedby'), null)
     })
 
     it('highlights on mouse hover without opening the tooltip', async () => {
@@ -250,6 +259,27 @@ describe('SettingLabel', () => {
         assert.equal(hasTooltip(), false)
     })
 
+    it('closes on Escape when the focus is outside the trigger', async () => {
+        const fixture = mountLabel(DESCRIPTION)
+        await openTooltip(triggerOf(fixture.container))
+
+        const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+        document.body.dispatchEvent(event)
+        await nextTick()
+
+        assert.equal(hasTooltip(), false)
+    })
+
+    it('closes when the page scrolls', async () => {
+        const fixture = mountLabel(DESCRIPTION)
+        await openTooltip(triggerOf(fixture.container))
+
+        window.dispatchEvent(new Event('scroll'))
+        await nextTick()
+
+        assert.equal(hasTooltip(), false)
+    })
+
     it('moves focus to the hovered label so keyboard activation targets it', async () => {
         const fixture = mountTwoLabels()
         const [first, second] = fixture.triggers
@@ -258,20 +288,20 @@ describe('SettingLabel', () => {
         first.focus()
         await nextTick()
 
-        assert.equal(document.activeElement, first)
+        assert.equal(document.activeElement === first, true)
         assert.equal(countTooltips(), 1)
 
         second.dispatchEvent(pointerEvent('pointerenter', 'mouse'))
         await nextTick()
 
-        assert.equal(document.activeElement, second)
+        assert.equal(document.activeElement === second, true)
         assert.equal(second.classList.contains('setting-label--active'), true)
         assert.equal(countTooltips(), 1)
 
         second.dispatchEvent(clickEvent())
         await nextTick()
 
-        assert.equal(document.activeElement, second)
+        assert.equal(document.activeElement === second, true)
         assert.equal(countTooltips(), 1)
         assert.match(tooltipOf().textContent ?? '', /Second label/)
         assert.equal(first.getAttribute('aria-expanded'), 'false')
@@ -288,7 +318,7 @@ describe('SettingLabel', () => {
         trigger.dispatchEvent(pointerEvent('pointerenter', 'mouse'))
         await nextTick()
 
-        assert.equal(document.activeElement, control)
+        assert.equal(document.activeElement === control, true)
         assert.equal(trigger.classList.contains('setting-label--active'), true)
     })
 
@@ -298,7 +328,7 @@ describe('SettingLabel', () => {
 
         trigger.dispatchEvent(pointerEvent('pointerenter', 'mouse'))
         await nextTick()
-        assert.equal(document.activeElement, trigger)
+        assert.equal(document.activeElement === trigger, true)
 
         trigger.dispatchEvent(pointerEvent('pointerleave', 'mouse'))
         await nextTick()
@@ -332,7 +362,7 @@ describe('SettingLabel', () => {
         trigger.dispatchEvent(pointerEvent('pointerleave', 'mouse'))
         await nextTick()
 
-        assert.equal(document.activeElement, trigger)
+        assert.equal(document.activeElement === trigger, true)
     })
 
     it('clears focus from a pointer click when the pointer leaves', async () => {
@@ -361,7 +391,7 @@ describe('SettingLabel', () => {
 
         second.dispatchEvent(pointerEvent('pointerenter', 'mouse'))
         await nextTick()
-        assert.equal(document.activeElement, second)
+        assert.equal(document.activeElement === second, true)
 
         const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
         second.dispatchEvent(event)

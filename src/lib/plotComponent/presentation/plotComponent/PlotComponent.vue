@@ -10,6 +10,7 @@ import { usePinchForZoom } from '@/plotComponent/presentation/plotComponent/util
 import { useWheelForZoom } from '@/plotComponent/presentation/plotComponent/utils/useWheelForZoom'
 
 import { useResizeObserver } from '@/presentation/utils/useResizeObserver'
+import { isTextSelectionTarget } from '@/presentation/utils/textSelection'
 import { ref, computed, onMounted, onBeforeUnmount, useId, type Ref } from 'vue'
 import SliderComponent from '@/presentation/sliderComponent/SliderComponent.vue'
 import SettingsComponent from '@/presentation/settingsComponent/SettingsComponent.vue'
@@ -27,6 +28,7 @@ import {
     type SettingsTreeNode,
     LabelTreeNode,
 } from '@/presentation/settingsComponent/settingsTreeNodes'
+import { commonSettingDescriptions } from '@/presentation/settingsComponent/settingDescriptions'
 import {
     ChannelAnnotationNode,
     RootAnnotationNode,
@@ -114,13 +116,13 @@ const settingsTrees = computed<SettingsTreeNode[]>(() => [
             new ChoiceTreeNode({
                 id: showMetricsSettingId,
                 label: 'Metrics',
-                description: 'Shows the performance metrics panel with frame rate and render timings.',
+                description: commonSettingDescriptions.metrics,
                 value: showMetricsPanel.value,
             }),
             new ChoiceTreeNode({
                 id: showAnnotationsSettingId,
                 label: 'Annotations',
-                description: 'Shows the annotations panel where notes and markers are listed.',
+                description: commonSettingDescriptions.annotations,
                 value: showAnnotationsPanel.value,
             }),
         ],
@@ -133,7 +135,7 @@ const settingsTrees = computed<SettingsTreeNode[]>(() => [
             new ChoiceTreeNode({
                 id: heightPerChannelSettingId,
                 label: 'Channel height',
-                description: 'Height in pixels reserved for each signal channel. Larger values give every signal more vertical room.',
+                description: commonSettingDescriptions.heightPerChannel,
                 value: heightPerChannel.value,
                 min: 60,
                 max: 200,
@@ -149,7 +151,7 @@ const settingsTrees = computed<SettingsTreeNode[]>(() => [
             new ChoiceTreeNode({
                 id: themeSettingId,
                 label: 'Theme',
-                description: 'Switches the whole interface between the dark and light color themes.',
+                description: commonSettingDescriptions.theme,
                 value: themeMode.value,
                 options: ['dark', 'light'],
                 format: (value: string) => value.charAt(0).toUpperCase() + value.slice(1),
@@ -356,10 +358,21 @@ function resetViewPort() {
 async function updateViewPortFromSlider(viewPort: SliderViewPort) {
     await updateViewPort(viewPort.currentPositionSeconds, viewPort.lengthSeconds)
 }
+
+function handleSelectionPointerDown(event: PointerEvent) {
+    if (isTextSelectionTarget(event.target)) return
+    window.getSelection()?.removeAllRanges()
+}
+
+function handleDoubleClickSelection(event: MouseEvent) {
+    if (isTextSelectionTarget(event.target)) return
+    window.getSelection()?.removeAllRanges()
+}
 </script>
 
 <template>
-    <div class="plot__container">
+    <div class="plot__container" @pointerdown="handleSelectionPointerDown"
+        @dblclick="handleDoubleClickSelection">
         <SettingsComponent :trees="settingsTrees" @update:choice="updateSettingChoice">
         </SettingsComponent>
         <AnnotationsComponent

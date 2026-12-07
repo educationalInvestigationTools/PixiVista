@@ -47,6 +47,21 @@ function findTrigger(container: HTMLElement): HTMLButtonElement {
     return trigger
 }
 
+function findControl(container: HTMLElement, selector: string): HTMLElement {
+    const control = container.querySelector<HTMLElement>(selector)
+    assert.ok(control)
+    return control
+}
+
+function associatedDescription(control: HTMLElement): string {
+    const descriptionId = control.getAttribute('aria-describedby')
+    assert.ok(descriptionId)
+
+    const description = document.getElementById(descriptionId)
+    assert.ok(description)
+    return description.textContent?.trim() ?? ''
+}
+
 async function openTooltip(container: HTMLElement): Promise<HTMLElement> {
     findTrigger(container).click()
     await nextTick()
@@ -56,10 +71,16 @@ async function openTooltip(container: HTMLElement): Promise<HTMLElement> {
     return tooltip
 }
 
-const choiceCases: { name: string; choice: AnyChoice; description: string }[] = [
+const choiceCases: {
+    name: string
+    choice: AnyChoice
+    controlSelector: string
+    description: string
+}[] = [
     {
         name: 'boolean',
         choice: { id: 'demo-boolean', label: 'Demo boolean', description: 'Boolean description.', value: true },
+        controlSelector: '.toggle-button',
         description: 'Boolean description.',
     },
     {
@@ -72,6 +93,7 @@ const choiceCases: { name: string; choice: AnyChoice; description: string }[] = 
             min: 0,
             max: 10,
         },
+        controlSelector: '.number-control__slider',
         description: 'Number description.',
     },
     {
@@ -83,28 +105,42 @@ const choiceCases: { name: string; choice: AnyChoice; description: string }[] = 
             value: 'first',
             options: ['first', 'second'],
         },
+        controlSelector: '.string-select__button',
         description: 'String description.',
     },
 ]
 
 describe('SettingsTreeComponent', () => {
-    it.each(choiceCases)('forwards the $name choice description to its label', async ({ choice, description }) => {
+    it.each(choiceCases)('forwards the $name choice description to its label and control', async ({
+        choice,
+        controlSelector,
+        description,
+    }) => {
         const fixture = mountNode(new ChoiceTreeNode(choice))
+
+        const trigger = findTrigger(fixture.container)
+        assert.equal(trigger.getAttribute('tabindex'), '-1')
+
+        const control = findControl(fixture.container, controlSelector)
+        assert.equal(associatedDescription(control), description)
 
         const tooltip = await openTooltip(fixture.container)
 
-        assert.match(tooltip.textContent ?? '', new RegExp(choice.label))
-        assert.match(tooltip.textContent ?? '', new RegExp(description))
+        assert.ok((tooltip.textContent ?? '').includes(choice.label))
+        assert.ok((tooltip.textContent ?? '').includes(description))
     })
 
     it('forwards a label node description to its label', async () => {
         const node = new LabelTreeNode('demo-group', 'Demo group', [], 'Group description.')
         const fixture = mountNode(node)
 
+        const trigger = findTrigger(fixture.container)
+        assert.equal(trigger.getAttribute('tabindex'), null)
+
         const tooltip = await openTooltip(fixture.container)
 
-        assert.match(tooltip.textContent ?? '', /Demo group/)
-        assert.match(tooltip.textContent ?? '', /Group description\./)
+        assert.ok((tooltip.textContent ?? '').includes('Demo group'))
+        assert.ok((tooltip.textContent ?? '').includes('Group description.'))
     })
 
     it('renders a plain label when a choice has no description', () => {
@@ -115,6 +151,9 @@ describe('SettingsTreeComponent', () => {
         }))
 
         assert.ok(fixture.container.querySelector('.setting-label'))
-        assert.equal(fixture.container.querySelector('.setting-label--interactive') !== null, false)
+        assert.ok(fixture.container.querySelector('.setting-label--interactive') === null)
+
+        const control = findControl(fixture.container, '.toggle-button')
+        assert.equal(control.getAttribute('aria-describedby'), null)
     })
 })

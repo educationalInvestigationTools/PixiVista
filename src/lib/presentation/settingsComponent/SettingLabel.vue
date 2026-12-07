@@ -1,100 +1,31 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, useId } from 'vue';
-import { useFloating, offset, flip, shift, autoUpdate } from '@floating-ui/vue';
-import { useEventListener } from '@vueuse/core';
-import { openSettingLabelId } from '@/presentation/settingsComponent/settingLabelState';
+import { computed } from 'vue';
+import { INFO_TOOLTIP_TRIGGER_ATTRIBUTE, useInfoTooltip } from '@/presentation/utils/useInfoTooltip';
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
     label: string
     description?: string
-}>()
-
-const triggerRef = ref<HTMLButtonElement | null>(null)
-const tooltipRef = ref<HTMLElement | null>(null)
-const isHovered = ref(false)
-
-const tooltipId = useId()
-const hasDescription = computed(() => Boolean(props.description))
-const isOpen = computed(() => openSettingLabelId.value === tooltipId)
-const isHighlighted = computed(() => isHovered.value || isOpen.value)
-
-const { floatingStyles } = useFloating(triggerRef, tooltipRef, {
-    placement: 'bottom-start',
-    whileElementsMounted: autoUpdate,
-    middleware: [
-        offset(6),
-        flip(),
-        shift({ padding: 8 }),
-    ],
+    tabbable?: boolean
+}>(), {
+    tabbable: true,
 })
 
-function isEventInside(event: Event) {
-    const path = event.composedPath()
-    return [triggerRef.value, tooltipRef.value].some(
-        (target) => target !== null && path.includes(target),
-    )
-}
+const hasDescription = computed(() => Boolean(props.description))
+const triggerAttributes = { [INFO_TOOLTIP_TRIGGER_ATTRIBUTE]: '' }
 
-function toggle() {
-    openSettingLabelId.value = isOpen.value ? null : tooltipId
-}
-
-function close() {
-    if (!isOpen.value) return
-    openSettingLabelId.value = null
-}
-
-let focusCameFromPointer = false
-
-function handlePointerDown(event: PointerEvent) {
-    if (event.pointerType === 'touch') return
-    focusCameFromPointer = true
-}
-
-function handlePointerEnter(event: PointerEvent) {
-    if (event.pointerType === 'touch') return
-
-    isHovered.value = true
-
-    const activeElement = document.activeElement
-    const focusIsIdle = activeElement === null || activeElement === document.body
-    const focusIsLabel =
-        activeElement instanceof HTMLElement &&
-        activeElement.classList.contains('setting-label--interactive')
-
-    if ((focusIsIdle || focusIsLabel) && activeElement !== triggerRef.value) {
-        triggerRef.value?.focus({ preventScroll: true })
-        focusCameFromPointer = true
-    }
-}
-
-function handlePointerLeave(event: PointerEvent) {
-    if (event.pointerType === 'touch') return
-    isHovered.value = false
-
-    if (!focusCameFromPointer) return
-
-    focusCameFromPointer = false
-    triggerRef.value?.blur()
-}
-
-function handleBlur() {
-    focusCameFromPointer = false
-}
-
-function handleKeydown(event: KeyboardEvent) {
-    if (event.key !== 'Escape' || openSettingLabelId.value === null) return
-
-    event.stopPropagation()
-    openSettingLabelId.value = null
-}
-
-onBeforeUnmount(close)
-
-useEventListener('pointerdown', (event) => {
-    if (!isOpen.value || isEventInside(event)) return
-    close()
-}, { capture: true })
+const {
+    triggerRef,
+    tooltipRef,
+    tooltipId,
+    isOpen,
+    isHighlighted,
+    floatingStyles,
+    toggle,
+    handlePointerDown,
+    handlePointerEnter,
+    handlePointerLeave,
+    handleBlur,
+} = useInfoTooltip()
 </script>
 
 <template>
@@ -105,7 +36,9 @@ useEventListener('pointerdown', (event) => {
         ref="triggerRef"
         type="button"
         class="setting-label setting-label--interactive"
+        v-bind="triggerAttributes"
         :class="{ 'setting-label--active': isHighlighted }"
+        :tabindex="props.tabbable ? undefined : -1"
         :aria-expanded="isOpen"
         :aria-controls="isOpen ? tooltipId : undefined"
         :aria-describedby="isOpen ? tooltipId : undefined"
@@ -113,8 +46,7 @@ useEventListener('pointerdown', (event) => {
         @pointerdown="handlePointerDown"
         @pointerenter="handlePointerEnter"
         @pointerleave="handlePointerLeave"
-        @blur="handleBlur"
-        @keydown="handleKeydown">
+        @blur="handleBlur">
         {{ props.label }}
     </button>
 
@@ -150,7 +82,6 @@ useEventListener('pointerdown', (event) => {
     font-family: inherit;
     font-weight: inherit;
     line-height: inherit;
-    letter-spacing: inherit;
     text-align: left;
     text-decoration: underline dotted;
     text-decoration-thickness: 1px;
@@ -158,6 +89,8 @@ useEventListener('pointerdown', (event) => {
     cursor: help;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
 }
 
 .setting-label--interactive:focus-visible {
@@ -179,6 +112,8 @@ useEventListener('pointerdown', (event) => {
     padding: 8px 10px;
     background: var(--ui-panel-row-bg);
     border: 1px solid var(--ui-panel-border);
+    border-radius: 2px;
+    box-shadow: 0 4px 14px rgb(0 0 0 / 0.18);
     color: var(--ui-text-primary);
     font-family: var(--ui-font);
     font-size: 12px;

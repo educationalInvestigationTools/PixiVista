@@ -17,8 +17,9 @@ function toggleValue() {
 </script>
 
 <template>
-    <SettingRow :label="props.label" :description="props.description">
-        <button class="toggle-button" type="button" :aria-pressed="props.value" @click="toggleValue">
+    <SettingRow :label="props.label" :description="props.description" v-slot="{ descriptionId }">
+        <button class="toggle-button" type="button" :aria-describedby="descriptionId" :aria-pressed="props.value"
+            @click="toggleValue">
             <span class="toggle-button__text">
                 {{ props.value ? 'ON' : 'OFF' }}
             </span>

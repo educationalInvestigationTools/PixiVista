@@ -29,13 +29,14 @@ function selectOption(option: string, closeMenu: () => void) {
 </script>
 
 <template>
-    <SettingRow :label="props.label" :description="props.description">
+    <SettingRow :label="props.label" :description="props.description" v-slot="{ descriptionId }">
         <FloatingPopover placement="bottom-start" :offset-value="4">
 
             <template #trigger="{ toggle, isOpen }">
                 <button
                     class="string-select__button"
                     type="button"
+                    :aria-describedby="descriptionId"
                     :aria-expanded="isOpen"
                     @click="toggle">
                     <span class="string-select__value">{{ displayValue }}</span>

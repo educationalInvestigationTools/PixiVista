@@ -36,11 +36,12 @@ const {
 </script>
 
 <template>
-    <SettingRow :label="props.label" :description="props.description">
+    <SettingRow :label="props.label" :description="props.description" v-slot="{ descriptionId }">
         <div class="number-control">
             <TouchableButton :isPositive="false" @buttonPressed="adjustValue"></TouchableButton>
             <div ref="sliderRef" class="number-control__slider" role="slider" tabindex="0" :aria-label="ariaLabel"
-                :aria-valuemin="props.min" :aria-valuemax="props.max" :aria-valuenow="currentValue"
+                :aria-describedby="descriptionId" :aria-valuemin="props.min" :aria-valuemax="props.max"
+                :aria-valuenow="currentValue"
                 :aria-valuetext="displayValue" :style="{ '--fill-percent': fillPercent + '%' }"
                 @pointerdown="handlePointerDown" @keydown="handleKeydown">
                 <span class="number-control__value">{{ displayValue }}</span>
