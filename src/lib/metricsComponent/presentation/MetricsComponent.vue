@@ -15,7 +15,16 @@ const props = defineProps<{
 const htmlContainerRef = ref<HTMLDivElement | null>(null)
 let metricsContainer: MetricsContainer | null = null
 
-const sizeInfo = ref('Waiting for metrics...')
+const metricsReadout = ref('Waiting for metrics...')
+const sizeInfo = ref('')
+
+function formatMetricsReadout(metrics: PerformanceMetrics) {
+    return `FPS ${metrics.averageRefreshRateFps.toFixed(1)} · Frame ${metrics.frameTimeMs.toFixed(1)} ms · CPU ${metrics.cpuRenderTimeMs.toFixed(1)} ms`
+}
+
+function formatSizeInfo(metrics: PerformanceMetrics) {
+    return `Resolution ${Math.round(metrics.sizeData.width)} x ${Math.round(metrics.sizeData.height)}, DPR ${metrics.resolution.toFixed(2)}`
+}
 
 onMounted(async () => {
     if (!htmlContainerRef.value) {
@@ -29,7 +38,8 @@ onMounted(async () => {
 
     if (props.metrics) {
         await metricsContainer.eventMediator.publish(new AddPerformanceMetricsCommand(props.metrics))
-        sizeInfo.value = `Resolution ${Math.round(props.metrics.sizeData.width)} x ${Math.round(props.metrics.sizeData.height)}, DPR ${props.metrics.resolution.toFixed(2)}`
+        metricsReadout.value = formatMetricsReadout(props.metrics)
+        sizeInfo.value = formatSizeInfo(props.metrics)
     }
 
     window.addEventListener('themechanged', (event) => {
@@ -49,7 +59,8 @@ watch(
             new AddPerformanceMetricsCommand(metricsValue),
         )
 
-        sizeInfo.value = `Canvas Width =  ${Math.round(metricsValue.sizeData.width)}, Canvas Height = ${Math.round(metricsValue.sizeData.height)}, Resolution = ${metricsValue.resolution.toFixed(2)}`
+        metricsReadout.value = formatMetricsReadout(metricsValue)
+        sizeInfo.value = formatSizeInfo(metricsValue)
     },
 )
 
@@ -66,7 +77,10 @@ onBeforeUnmount(async () => {
 
 <template>
     <div class="metrics__shell">
-        <div class="metrics__header">{{ sizeInfo }}</div>
+        <div class="metrics__header">
+            <div class="metrics__readout">{{ metricsReadout }}</div>
+            <div v-if="sizeInfo" class="metrics__resolution">{{ sizeInfo }}</div>
+        </div>
         <div ref="htmlContainerRef" class="metrics__canvas"></div>
     </div>
 </template>
@@ -82,10 +96,21 @@ onBeforeUnmount(async () => {
 }
 
 .metrics__header {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
     color: var(--ui-text-primary);
     font-family: var(--ui-font-mono);
-    font-size: 16px;
     letter-spacing: 0.5px;
+}
+
+.metrics__readout {
+    font-size: 16px;
+}
+
+.metrics__resolution {
+    color: var(--ui-text-muted);
+    font-size: 12px;
 }
 
 .metrics__canvas {
