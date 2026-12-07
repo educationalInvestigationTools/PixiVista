@@ -5,6 +5,7 @@ import FloatingPopover from '@/presentation/utils/FloatingPopover.vue';
 
 const props = defineProps<{
     label: string
+    description?: string
     value: string
     options: string[]
     format?: (arg0: string) => string
@@ -28,7 +29,7 @@ function selectOption(option: string, closeMenu: () => void) {
 </script>
 
 <template>
-    <SettingRow :label="props.label">
+    <SettingRow :label="props.label" :description="props.description">
         <FloatingPopover placement="bottom-start" :offset-value="4">
 
             <template #trigger="{ toggle, isOpen }">

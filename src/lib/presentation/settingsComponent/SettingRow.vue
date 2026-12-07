@@ -1,13 +1,16 @@
 <script setup lang="ts">
+import SettingLabel from '@/presentation/settingsComponent/SettingLabel.vue';
+
 const props = defineProps<{
     label: string
+    description?: string
 }>()
 </script>
 
 <template>
     <div class="setting-row">
         <div class="setting-label-area">
-            <span v-if="props.label" class="setting-label">{{ props.label }}</span>
+            <SettingLabel v-if="props.label" :label="props.label" :description="props.description" />
         </div>
         <div class="setting-control-area">
             <slot />
@@ -39,12 +42,5 @@ const props = defineProps<{
 .setting-control-area {
     display: flex;
     align-items: center;
-}
-
-.setting-label {
-    font-size: clamp(12px, 1.5vw, 14px);
-    color: var(--ui-text-muted);
-    letter-spacing: 1px;
-    white-space: nowrap;
 }
 </style>

@@ -28,10 +28,12 @@ export class ChoiceTreeNode implements SettingsTreeNode {
 
 export class LabelTreeNode implements SettingsTreeNode {
     readonly label: string
+    readonly description?: string
     readonly children: SettingsTreeNode[]
     readonly id : string
-    constructor(id : string, label: string, children: SettingsTreeNode[]) {
+    constructor(id : string, label: string, children: SettingsTreeNode[], description?: string) {
         this.label = label
+        this.description = description
         this.children = children
         this.id = id
     }

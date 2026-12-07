@@ -1,6 +1,7 @@
 export type Choice<T> = {
     readonly id: string
     readonly label: string
+    readonly description?: string
     value: T
     readonly format?: (arg0: T) => string
 }

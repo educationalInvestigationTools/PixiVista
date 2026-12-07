@@ -10,6 +10,7 @@ type SettingsTreeBlueprintNode =
         kind: 'label'
         id: string
         label: string
+        description: string
         children: SettingsTreeBlueprintNode[]
     }
     | {
@@ -17,6 +18,8 @@ type SettingsTreeBlueprintNode =
         id: string
         buildChoice: () => AnyChoice
     }
+
+const DEFAULT_GROUP_DESCRIPTION = 'Groups related settings together. Use the arrow to expand or collapse it.'
 
 
 const showMetricsPanel = ref(true)
@@ -112,121 +115,165 @@ function applyUpdate(update: AnyUpdateChoice) {
 
 function createRandomSettingsBlueprint(): SettingsTreeBlueprintNode[] {
     const groups = [
-        createLabelBlueprint('Panels', createRandomizedBlueprintNodes([
-            createChoiceBlueprint(showMetricsSettingId, () => ({
-                id: showMetricsSettingId,
-                label: 'Metrics',
-                value: showMetricsPanel.value,
-            })),
-            createChoiceBlueprint(showAnnotationsSettingId, () => ({
-                id: showAnnotationsSettingId,
-                label: 'Annotations',
-                value: showAnnotationsPanel.value,
-            })),
-        ])),
-        createLabelBlueprint('View', createRandomizedBlueprintNodes([
-            createLabelBlueprint('Grid', createRandomizedBlueprintNodes([
-                createChoiceBlueprint(showGridLinesSettingId, () => ({
-                    id: showGridLinesSettingId,
-                    label: 'Grid lines',
-                    value: showGridLines.value,
+        createLabelBlueprint(
+            'Panels',
+            createRandomizedBlueprintNodes([
+                createChoiceBlueprint(showMetricsSettingId, () => ({
+                    id: showMetricsSettingId,
+                    label: 'Metrics',
+                    description: 'Shows the performance metrics panel with frame rate and render timings.',
+                    value: showMetricsPanel.value,
                 })),
-                createChoiceBlueprint(showTimeMarkersSettingId, () => ({
-                    id: showTimeMarkersSettingId,
-                    label: 'Time markers',
-                    value: showTimeMarkers.value,
+                createChoiceBlueprint(showAnnotationsSettingId, () => ({
+                    id: showAnnotationsSettingId,
+                    label: 'Annotations',
+                    description: 'Shows the annotations panel where notes and markers are listed.',
+                    value: showAnnotationsPanel.value,
                 })),
-                createChoiceBlueprint(gridOpacitySettingId, () => ({
-                    id: gridOpacitySettingId,
-                    label: 'Grid opacity',
-                    value: gridOpacity.value,
-                    min: 0,
-                    max: 1,
-                    format: (value: number) => `${(value * 100).toFixed(0)}%`,
+            ]),
+            'Switches for the side panels of the demo.',
+        ),
+        createLabelBlueprint(
+            'View',
+            createRandomizedBlueprintNodes([
+                createLabelBlueprint(
+                    'Grid',
+                    createRandomizedBlueprintNodes([
+                        createChoiceBlueprint(showGridLinesSettingId, () => ({
+                            id: showGridLinesSettingId,
+                            label: 'Grid lines',
+                            description: 'Draws the background grid lines behind the signals.',
+                            value: showGridLines.value,
+                        })),
+                        createChoiceBlueprint(showTimeMarkersSettingId, () => ({
+                            id: showTimeMarkersSettingId,
+                            label: 'Time markers',
+                            description: 'Shows tick marks at regular intervals along the time axis.',
+                            value: showTimeMarkers.value,
+                        })),
+                        createChoiceBlueprint(gridOpacitySettingId, () => ({
+                            id: gridOpacitySettingId,
+                            label: 'Grid opacity',
+                            description: 'Opacity of the background grid lines. Lower values make the grid subtler.',
+                            value: gridOpacity.value,
+                            min: 0,
+                            max: 1,
+                            format: (value: number) => `${(value * 100).toFixed(0)}%`,
+                        })),
+                    ]),
+                    'Options for the grid lines drawn behind the signals.',
+                ),
+                createLabelBlueprint(
+                    'Labels',
+                    createRandomizedBlueprintNodes([
+                        createChoiceBlueprint(labelFontSizeSettingId, () => ({
+                            id: labelFontSizeSettingId,
+                            label: 'Label size',
+                            description: 'Font size used for labels next to the signals and axes.',
+                            value: labelFontSize.value,
+                            min: 8,
+                            max: 24,
+                            format: (value: number) => `${value.toFixed(0)}px`,
+                        })),
+                    ]),
+                    'Typography options for labels on the axes and channels.',
+                ),
+                createLabelBlueprint(
+                    'Signal',
+                    createRandomizedBlueprintNodes([
+                        createChoiceBlueprint(scaleModeSettingId, () => ({
+                            id: scaleModeSettingId,
+                            label: 'Scale mode',
+                            description: 'How the vertical range of each signal is computed automatically.',
+                            value: scaleMode.value,
+                            options: ['Auto', 'Fixed', 'Adaptive'],
+                        })),
+                        createChoiceBlueprint(timeFormatSettingId, () => ({
+                            id: timeFormatSettingId,
+                            label: 'Time format',
+                            description: 'How time values are displayed in the axis and readouts.',
+                            value: timeFormat.value,
+                            options: ['Samples', 'Seconds', 'HH:MM:SS'],
+                        })),
+                        createChoiceBlueprint(colorPaletteSettingId, () => ({
+                            id: colorPaletteSettingId,
+                            label: 'Palette',
+                            description: 'Color scheme used to color the signal lines.',
+                            value: colorPalette.value,
+                            options: ['Neutral', 'Warm', 'Cool', 'High Contrast'],
+                        })),
+                    ]),
+                    'How the signals are scaled, timed and colored.',
+                ),
+            ]),
+            'Display options for the grid, labels and signals.',
+        ),
+        createLabelBlueprint(
+            'Behavior',
+            createRandomizedBlueprintNodes([
+                createChoiceBlueprint(enableSmoothingSettingId, () => ({
+                    id: enableSmoothingSettingId,
+                    label: 'Smoothing',
+                    description: 'Draws smoother signal lines instead of sharp sample-to-sample segments.',
+                    value: enableSmoothing.value,
                 })),
-            ])),
-            createLabelBlueprint('Labels', createRandomizedBlueprintNodes([
-                createChoiceBlueprint(labelFontSizeSettingId, () => ({
-                    id: labelFontSizeSettingId,
-                    label: 'Label size',
-                    value: labelFontSize.value,
-                    min: 8,
-                    max: 24,
+                createChoiceBlueprint(lockYAxisSettingId, () => ({
+                    id: lockYAxisSettingId,
+                    label: 'Lock Y axis',
+                    description: 'Keeps the vertical axis fixed instead of auto-scaling it to the visible data.',
+                    value: lockYAxis.value,
+                })),
+                createChoiceBlueprint(updateRateSettingId, () => ({
+                    id: updateRateSettingId,
+                    label: 'Update rate',
+                    description: 'How many times per second the plot refreshes with new data.',
+                    value: updateRate.value,
+                    min: 15,
+                    max: 120,
+                    format: (value: number) => `${value.toFixed(0)}Hz`,
+                })),
+                createChoiceBlueprint(zoomFactorSettingId, () => ({
+                    id: zoomFactorSettingId,
+                    label: 'Zoom factor',
+                    description: 'How much one zoom step changes the visible time range.',
+                    value: zoomFactor.value,
+                    min: 0.5,
+                    max: 4,
+                    format: (value: number) => `${value.toFixed(2)}x`,
+                })),
+            ]),
+            'Interaction and update behavior of the plot.',
+        ),
+        createLabelBlueprint(
+            'Style',
+            createRandomizedBlueprintNodes([
+                createChoiceBlueprint(heightPerChannelSettingId, () => ({
+                    id: heightPerChannelSettingId,
+                    label: 'Height / channel',
+                    description: 'Height in pixels reserved for each signal channel. Larger values give every signal more vertical room.',
+                    value: heightPerChannel.value,
+                    min: 60,
+                    max: 600,
                     format: (value: number) => `${value.toFixed(0)}px`,
                 })),
-            ])),
-            createLabelBlueprint('Signal', createRandomizedBlueprintNodes([
-                createChoiceBlueprint(scaleModeSettingId, () => ({
-                    id: scaleModeSettingId,
-                    label: 'Scale mode',
-                    value: scaleMode.value,
-                    options: ['Auto', 'Fixed', 'Adaptive'],
+                createChoiceBlueprint(lineThicknessSettingId, () => ({
+                    id: lineThicknessSettingId,
+                    label: 'Line thickness',
+                    description: 'Thickness of the signal lines in pixels.',
+                    value: lineThickness.value,
+                    min: 0.5,
+                    max: 6,
+                    format: (value: number) => `${value.toFixed(1)}px`,
                 })),
-                createChoiceBlueprint(timeFormatSettingId, () => ({
-                    id: timeFormatSettingId,
-                    label: 'Time format',
-                    value: timeFormat.value,
-                    options: ['Samples', 'Seconds', 'HH:MM:SS'],
+                createChoiceBlueprint(themeSettingId, () => ({
+                    id: themeSettingId,
+                    label: 'Light theme',
+                    description: 'Switches the whole interface between the dark and light color themes.',
+                    value: isLightTheme.value,
                 })),
-                createChoiceBlueprint(colorPaletteSettingId, () => ({
-                    id: colorPaletteSettingId,
-                    label: 'Palette',
-                    value: colorPalette.value,
-                    options: ['Neutral', 'Warm', 'Cool', 'High Contrast'],
-                })),
-            ])),
-        ])),
-        createLabelBlueprint('Behavior', createRandomizedBlueprintNodes([
-            createChoiceBlueprint(enableSmoothingSettingId, () => ({
-                id: enableSmoothingSettingId,
-                label: 'Smoothing',
-                value: enableSmoothing.value,
-            })),
-            createChoiceBlueprint(lockYAxisSettingId, () => ({
-                id: lockYAxisSettingId,
-                label: 'Lock Y axis',
-                value: lockYAxis.value,
-            })),
-            createChoiceBlueprint(updateRateSettingId, () => ({
-                id: updateRateSettingId,
-                label: 'Update rate',
-                value: updateRate.value,
-                min: 15,
-                max: 120,
-                format: (value: number) => `${value.toFixed(0)}Hz`,
-            })),
-            createChoiceBlueprint(zoomFactorSettingId, () => ({
-                id: zoomFactorSettingId,
-                label: 'Zoom factor',
-                value: zoomFactor.value,
-                min: 0.5,
-                max: 4,
-                format: (value: number) => `${value.toFixed(2)}x`,
-            })),
-        ])),
-        createLabelBlueprint('Style', createRandomizedBlueprintNodes([
-            createChoiceBlueprint(heightPerChannelSettingId, () => ({
-                id: heightPerChannelSettingId,
-                label: 'Height / channel',
-                value: heightPerChannel.value,
-                min: 60,
-                max: 600,
-                format: (value: number) => `${value.toFixed(0)}px`,
-            })),
-            createChoiceBlueprint(lineThicknessSettingId, () => ({
-                id: lineThicknessSettingId,
-                label: 'Line thickness',
-                value: lineThickness.value,
-                min: 0.5,
-                max: 6,
-                format: (value: number) => `${value.toFixed(1)}px`,
-            })),
-            createChoiceBlueprint(themeSettingId, () => ({
-                id: themeSettingId,
-                label: 'Light theme',
-                value: isLightTheme.value,
-            })),
-        ])),
+            ]),
+            'Visual style options for the plot and its channels.',
+        ),
     ]
 
     return createRandomizedBlueprintNodes(groups)
@@ -240,11 +287,16 @@ function createChoiceBlueprint(id: string, buildChoice: () => AnyChoice): Settin
     }
 }
 
-function createLabelBlueprint(label: string, children: SettingsTreeBlueprintNode[]): SettingsTreeBlueprintNode {
+function createLabelBlueprint(
+    label: string,
+    children: SettingsTreeBlueprintNode[],
+    description = DEFAULT_GROUP_DESCRIPTION,
+): SettingsTreeBlueprintNode {
     return {
         kind: 'label',
         id: `settings-${slugify(label)}-${nextSettingsBlueprintId()}`,
         label,
+        description,
         children,
     }
 }
@@ -301,7 +353,7 @@ function buildSettingsTreeNode(node: SettingsTreeBlueprintNode): SettingsTreeNod
         return new ChoiceTreeNode(node.buildChoice())
     }
 
-    return new LabelTreeNode(node.id, node.label, node.children.map(buildSettingsTreeNode))
+    return new LabelTreeNode(node.id, node.label, node.children.map(buildSettingsTreeNode), node.description)
 }
 
 function randomInt(min: number, max: number): number {

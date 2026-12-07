@@ -5,6 +5,7 @@ import { useNumberSettingControl } from '@/presentation/settingsComponent/Contro
 
 const props = defineProps<{
     label: string
+    description?: string
     value: number
     min: number
     max: number
@@ -35,7 +36,7 @@ const {
 </script>
 
 <template>
-    <SettingRow :label="props.label">
+    <SettingRow :label="props.label" :description="props.description">
         <div class="number-control">
             <TouchableButton :isPositive="false" @buttonPressed="adjustValue"></TouchableButton>
             <div ref="sliderRef" class="number-control__slider" role="slider" tabindex="0" :aria-label="ariaLabel"

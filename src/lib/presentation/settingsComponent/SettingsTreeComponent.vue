@@ -33,15 +33,18 @@ function updateChoice<T extends AnyUpdateChoiceValue>(choiceId: string, value: T
         :node="(node as LabelTreeNode)">
     </LabelTreeNodeComponent>
 
-    <BooleanSettingControl v-else-if="typeof choice.value === 'boolean'" :label="choice.label" :value="choice.value"
+    <BooleanSettingControl v-else-if="typeof choice.value === 'boolean'" :label="choice.label"
+        :description="choice.description" :value="choice.value"
         @update:value="(value) => updateChoice(choice.id, value)" />
 
-    <NumberSettingControl v-else-if="typeof choice.value === 'number'" :label="choice.label" :value="choice.value"
+    <NumberSettingControl v-else-if="typeof choice.value === 'number'" :label="choice.label"
+        :description="choice.description" :value="choice.value"
         :min="(choice as NumberSettingChoice).min" :max="(choice as NumberSettingChoice).max"
         :format="(choice as NumberSettingChoice).format"
         @update:value="(value) => updateChoice(choice.id, value)" />
 
-    <StringSettingControl v-else-if="typeof choice.value === 'string'" :label="choice.label" :value="choice.value"
+    <StringSettingControl v-else-if="typeof choice.value === 'string'" :label="choice.label"
+        :description="choice.description" :value="choice.value"
         :options="(choice as StringSettingChoice).options" :format="(choice as StringSettingChoice).format"
         @update:value="(value) => updateChoice(choice.id, value)" />
 </template>

@@ -107,46 +107,71 @@ const canvasResolutionId = 'canvas-resolution'
 const canvasResolution = ref(0.2)
 
 const settingsTrees = computed<SettingsTreeNode[]>(() => [
-    new LabelTreeNode('visibility-settings', 'Visibility', [
-        new ChoiceTreeNode({
-            id: showMetricsSettingId,
-            label: 'Metrics',
-            value: showMetricsPanel.value,
-        }),
-        new ChoiceTreeNode({
-            id: showAnnotationsSettingId,
-            label: 'Annotations',
-            value: showAnnotationsPanel.value,
-        }),
-    ]),
-    new LabelTreeNode('plot-settings', 'Plot', [
-        new ChoiceTreeNode({
-            id: heightPerChannelSettingId,
-            label: 'Channel height',
-            value: heightPerChannel.value,
-            min: 60,
-            max: 200,
-            format: (x) => x + ' px',
-        }),
-    ]),
-    new LabelTreeNode('personalization-settings', 'Personalization', [
-        new ChoiceTreeNode({
-            id: themeSettingId,
-            label: 'Theme',
-            value: themeMode.value,
-            options: ['dark', 'light'],
-            format: (value: string) => value.charAt(0).toUpperCase() + value.slice(1),
-        }),
-    ]),
-    new LabelTreeNode('quality', 'Quality', [
-        new ChoiceTreeNode({
-            id: canvasResolutionId,
-            label: 'Canvas Resolution',
-            value: canvasResolution.value,
-            min: 0,
-            max: 1,
-        }),
-    ]),
+    new LabelTreeNode(
+        'visibility-settings',
+        'Visibility',
+        [
+            new ChoiceTreeNode({
+                id: showMetricsSettingId,
+                label: 'Metrics',
+                description: 'Shows the performance metrics panel with frame rate and render timings.',
+                value: showMetricsPanel.value,
+            }),
+            new ChoiceTreeNode({
+                id: showAnnotationsSettingId,
+                label: 'Annotations',
+                description: 'Shows the annotations panel where notes and markers are listed.',
+                value: showAnnotationsPanel.value,
+            }),
+        ],
+        'Panels that can be shown or hidden around the plot.',
+    ),
+    new LabelTreeNode(
+        'plot-settings',
+        'Plot',
+        [
+            new ChoiceTreeNode({
+                id: heightPerChannelSettingId,
+                label: 'Channel height',
+                description: 'Height in pixels reserved for each signal channel. Larger values give every signal more vertical room.',
+                value: heightPerChannel.value,
+                min: 60,
+                max: 200,
+                format: (x) => x + ' px',
+            }),
+        ],
+        'Layout options for the plot canvas.',
+    ),
+    new LabelTreeNode(
+        'personalization-settings',
+        'Personalization',
+        [
+            new ChoiceTreeNode({
+                id: themeSettingId,
+                label: 'Theme',
+                description: 'Switches the whole interface between the dark and light color themes.',
+                value: themeMode.value,
+                options: ['dark', 'light'],
+                format: (value: string) => value.charAt(0).toUpperCase() + value.slice(1),
+            }),
+        ],
+        'Appearance settings for the interface.',
+    ),
+    new LabelTreeNode(
+        'quality',
+        'Quality',
+        [
+            new ChoiceTreeNode({
+                id: canvasResolutionId,
+                label: 'Canvas Resolution',
+                description: 'Resolution scale of the rendered plot. Higher values look sharper but cost more GPU time.',
+                value: canvasResolution.value,
+                min: 0,
+                max: 1,
+            }),
+        ],
+        'Rendering options that trade performance for image quality.',
+    ),
 ])
 
 function updateSettingChoice(settingUpdate: AnyUpdateChoice) {

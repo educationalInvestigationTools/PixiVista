@@ -3,6 +3,7 @@ import SettingRow from '@/presentation/settingsComponent/SettingRow.vue'
 
 const props = defineProps<{
     label: string
+    description?: string
     value: boolean
 }>()
 
@@ -16,7 +17,7 @@ function toggleValue() {
 </script>
 
 <template>
-    <SettingRow :label="props.label">
+    <SettingRow :label="props.label" :description="props.description">
         <button class="toggle-button" type="button" :aria-pressed="props.value" @click="toggleValue">
             <span class="toggle-button__text">
                 {{ props.value ? 'ON' : 'OFF' }}

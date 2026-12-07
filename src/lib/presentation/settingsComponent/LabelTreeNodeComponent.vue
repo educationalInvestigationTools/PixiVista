@@ -8,6 +8,6 @@ const props = defineProps<{
 </script>
 
 <template>
-    <SettingRow :label="props.node.label">
+    <SettingRow :label="props.node.label" :description="props.node.description">
     </SettingRow>
 </template>
