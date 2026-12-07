@@ -60,6 +60,7 @@ export class RenderManager {
             frameStart = performance.now()
             frameSizeData = this.sizeData
             this.pixiRenderer.applyPendingState(frameSizeData)
+            componentLayer.requestSize(frameSizeData)
             componentLayer.Draw()
         })
 
