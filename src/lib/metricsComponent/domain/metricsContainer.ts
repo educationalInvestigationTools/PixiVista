@@ -22,10 +22,14 @@ export class MetricsContainer {
         this.eventMediator.addHandler<AddPerformanceMetricsCommand>(
             AddPerformanceMetricsCommandEventLabel,
             async (command) => {
+                const performanceMetrics = command.performanceMetrics
                 const sample = {
-                    timestampMs: command.performanceMetrics.observedAt.getTime(),
-                    renderTimeMs: command.performanceMetrics.renderTimeMs,
-                    refreshRateFps: command.performanceMetrics.refreshRateFps,
+                    timestampMs: performanceMetrics.observedAt.getTime(),
+                    refreshRateFps: performanceMetrics.refreshRateFps,
+                    averageRefreshRateFps: performanceMetrics.averageRefreshRateFps,
+                    frameTimeMs: performanceMetrics.frameTimeMs,
+                    cpuRenderTimeMs: performanceMetrics.cpuRenderTimeMs,
+                    inputToSubmitMs: performanceMetrics.inputToSubmitMs,
                 }
                 state.pushSample(sample)
             },
