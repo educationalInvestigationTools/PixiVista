@@ -21,7 +21,7 @@ export class ComponentLayerLogicApi extends RenderLayerDomainApi<PlotComponentLa
         super(componentLayer, eventMediator)
     }
 
-    private async changeChannelVisibility(command: ChangeChannelVisibilityCommand) {
+    private changeChannelVisibility(command: ChangeChannelVisibilityCommand) {
         this.component.requestVisibility(command.channelLabel, command.visibility)
     }
 

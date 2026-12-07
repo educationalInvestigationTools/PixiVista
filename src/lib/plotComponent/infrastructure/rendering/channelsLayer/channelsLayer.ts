@@ -53,12 +53,6 @@ export class ChannelsLayer extends RenderLayer<ChannelsLayerLayout> {
         this._needsRendering = true
     }
 
-    removeChannel(label: string) {
-        if (!this.removeChannelLayer(label)) return
-        this._updateChannels()
-        this._needsRendering = true
-    }
-
     applyVisibilityChanges(changes: ReadonlyMap<string, boolean>): boolean {
         let changed = false
         for (const [label, visible] of changes) {
