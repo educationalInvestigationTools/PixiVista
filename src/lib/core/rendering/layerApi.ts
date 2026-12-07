@@ -12,7 +12,7 @@ export abstract class RenderLayerDomainApi<T extends RenderLayer<LayoutDesign>> 
         this.eventMediator = eventMediator
 
         this.eventMediator.addHandler<ResizeCommand>(ResizeCommandEventLabel, async (command) =>
-            this.component.updateSize(command.sizeData),
+            this.component.requestSize(command.sizeData),
         )
         this.eventMediator.addHandler<DestroyCommand>(DestroyCommandEventLabel, async (_command) => {
             this.component.destroy()
