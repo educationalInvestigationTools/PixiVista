@@ -13,8 +13,8 @@ export class MetricsObserver extends Observer<MetricsTimeStamp> {
     }
 
     update(_currentObserved: MetricsTimeStamp): Promise<void> {
-        const currentState = this.state.CurrentState
-        this.componentApi.updateCharts(currentState)
+        const currentChartsState = this.state.CurrentChartsState
+        this.componentApi.updateCharts(currentChartsState)
         return Promise.resolve()
     }
     async destroy(): Promise<void> { }

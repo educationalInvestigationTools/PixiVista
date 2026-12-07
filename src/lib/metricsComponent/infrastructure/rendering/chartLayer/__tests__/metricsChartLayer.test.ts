@@ -9,7 +9,7 @@ import {
 } from '@/metricsComponent/domain/types/metricsSeries'
 import { LegendLayer } from '@/metricsComponent/infrastructure/rendering/chartLayer/legendLayer/legendLayer'
 import { MetricsChartLayer } from '@/metricsComponent/infrastructure/rendering/chartLayer/metricsChartLayer'
-import type { MetricsChartRenderStyle } from '@/metricsComponent/infrastructure/rendering/chartLayer/types/metricsChartRenderStyle'
+import type { MetricsChartStyle } from '@/metricsComponent/infrastructure/rendering/chartLayer/types/metricsChartStyle'
 import { LineMonitorLayer } from '@/metricsComponent/infrastructure/rendering/lineMonitorLayer/lineMonitorLayer'
 import type { LineMonitorSeries } from '@/metricsComponent/infrastructure/rendering/lineMonitorLayer/types/lineMonitorSeries'
 
@@ -22,7 +22,7 @@ class FakeMeasurement implements FontSizeMeasurementPort {
     }
 }
 
-function buildFpsStyle(): MetricsChartRenderStyle {
+function buildFpsStyle(): MetricsChartStyle {
     return {
         title: 'FPS',
         windowMs: 60_000,
@@ -48,7 +48,7 @@ function buildFpsStyle(): MetricsChartRenderStyle {
     }
 }
 
-function buildTimeStyle(): MetricsChartRenderStyle {
+function buildTimeStyle(): MetricsChartStyle {
     return {
         title: 'Time (ms)',
         windowMs: 60_000,
@@ -393,59 +393,5 @@ describe('MetricsChartLayer legend fallback on resize', () => {
 
         expect(legendLayer.layoutDesign.Mode).toBe('inline')
         expect(layer.layoutDesign.legendExtraHeight).toBe(0)
-    })
-})
-
-describe('MetricsChartLayer temporary single-series adapter', () => {
-    it('maps the old FPS points to the Raw series and leaves Average empty', () => {
-        const { layer, lineMonitorLayer, legendLayer } = buildChart()
-
-        const series = capturedSeries(lineMonitorLayer, () => {
-            layer.updatePointsData({
-                points: [
-                    { x: 0, y: 0 },
-                    { x: 1, y: 60 },
-                ],
-                minValue: 0,
-                maxValue: 60,
-                currentValue: 60,
-            })
-        })
-
-        expect(series).toHaveLength(2)
-        expect(series[0]!.id).toBe(MetricsSeriesIds.refreshRate)
-        expect(series[0]!.points).toEqual([
-            { x: 0, y: 0 },
-            { x: 1, y: 1 },
-        ])
-        expect(series[1]!.id).toBe(MetricsSeriesIds.averageRefreshRate)
-        expect(series[1]!.points).toEqual([])
-        expect(legendLayer.layoutDesign.Items.map((item) => item.valueText)).toEqual(['60.0', '—'])
-    })
-
-    it('maps the old render time points to the Frame series', () => {
-        const { layer, lineMonitorLayer, legendLayer } = buildChart(buildTimeStyle())
-
-        const series = capturedSeries(lineMonitorLayer, () => {
-            layer.updatePointsData({
-                points: [{ x: 0, y: 20 }],
-                minValue: 0,
-                maxValue: 20,
-                currentValue: 20,
-            })
-        })
-
-        expect(series.map((entry) => entry.id)).toEqual([
-            MetricsSeriesIds.frameTime,
-            MetricsSeriesIds.cpuRenderTime,
-            MetricsSeriesIds.inputToSubmit,
-        ])
-        expect(series[1]!.points).toEqual([])
-        expect(series[2]!.points).toEqual([])
-        expect(legendLayer.layoutDesign.Items.map((item) => item.valueText)).toEqual([
-            '20.0',
-            '—',
-            '—',
-        ])
     })
 })

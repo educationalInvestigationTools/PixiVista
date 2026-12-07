@@ -10,13 +10,14 @@ import type {
     MetricsChartPoints,
     MetricsSeriesPoints,
 } from '@/metricsComponent/domain/types/metricsSeries'
-import type { PointsData } from '@/metricsComponent/domain/types/pointsData'
 import { LegendLayer } from '@/metricsComponent/infrastructure/rendering/chartLayer/legendLayer/legendLayer'
 import type { LegendItem } from '@/metricsComponent/infrastructure/rendering/chartLayer/legendLayer/types/legendItem'
 import { MetricsChartLayout } from '@/metricsComponent/infrastructure/rendering/chartLayer/metricsChartLayout'
 import { formatSeriesValue } from '@/metricsComponent/infrastructure/rendering/chartLayer/metricsChartValues'
-import type { MetricsSeriesStyle } from '@/metricsComponent/infrastructure/rendering/chartLayer/types/metricsChartStyle'
-import type { MetricsChartRenderStyle } from '@/metricsComponent/infrastructure/rendering/chartLayer/types/metricsChartRenderStyle'
+import type {
+    MetricsChartStyle,
+    MetricsSeriesStyle,
+} from '@/metricsComponent/infrastructure/rendering/chartLayer/types/metricsChartStyle'
 import { LineMonitorLayer } from '@/metricsComponent/infrastructure/rendering/lineMonitorLayer/lineMonitorLayer'
 import type { LineMonitorSeries } from '@/metricsComponent/infrastructure/rendering/lineMonitorLayer/types/lineMonitorSeries'
 import { formatSecondsAsMinuteSeconds } from '@/utils/timeFormatters'
@@ -26,7 +27,7 @@ import { formatSecondsAsMinuteSeconds } from '@/utils/timeFormatters'
 const FLAT_RANGE_NORMALIZED_Y = 0.5
 
 export class MetricsChartLayer extends RenderLayer<MetricsChartLayout> {
-    private readonly style: MetricsChartRenderStyle
+    private readonly style: MetricsChartStyle
     private chartPoints: MetricsChartPoints = {
         series: [],
         minValue: 0,
@@ -37,7 +38,7 @@ export class MetricsChartLayer extends RenderLayer<MetricsChartLayout> {
     private readonly legendLayer: LegendLayer
 
     constructor(
-        style: MetricsChartRenderStyle,
+        style: MetricsChartStyle,
         measurementPort: FontSizeMeasurementPort = sharedTextMeasurement,
     ) {
         super(new MetricsChartLayout())
@@ -66,32 +67,6 @@ export class MetricsChartLayer extends RenderLayer<MetricsChartLayout> {
         this.updateLineMonitorSeries()
         this.updateGridLabels()
         this._needsRendering = true
-    }
-
-    /**
-     * TEMPORARY compatibility adapter for the single-series metrics path.
-     *
-     * The old `MetricsPoints` view only carries the raw FPS and the CPU render
-     * time points. They are mapped to the first style series of each chart
-     * (`Raw` for FPS, `Frame` for time); the remaining legend entries stay
-     * empty and show an em dash. The integration agent removes this method
-     * once `MetricsComponentLayer` is switched to `MetricsChartsState`.
-     */
-    updatePointsData(pointsData: PointsData) {
-        const primarySeries = this.style.series[0]
-        if (primarySeries === undefined) {
-            return
-        }
-        const series: MetricsSeriesPoints[] = this.style.series.map((style, index) => ({
-            id: style.id,
-            points: index === 0 ? pointsData.points : [],
-            currentValue: index === 0 ? pointsData.currentValue : null,
-        }))
-        this.updateChartSeries({
-            series,
-            minValue: pointsData.minValue,
-            maxValue: pointsData.maxValue,
-        })
     }
 
     _updatePosition(positionData: Point2D): void {

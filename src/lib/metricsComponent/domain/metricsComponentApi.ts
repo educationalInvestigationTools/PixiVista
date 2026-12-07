@@ -1,14 +1,13 @@
 import { RenderLayerDomainApi } from '@/core/rendering/layerApi'
 import type { MetricsChartsState } from '@/metricsComponent/domain/types/metricsChartsState'
-import type { MetricsPoints } from '@/metricsComponent/domain/types/metricsPoints'
 import { MetricsSeriesIds } from '@/metricsComponent/domain/types/metricsSeries'
-import type { MetricsChartRenderStyle } from '@/metricsComponent/infrastructure/rendering/chartLayer/types/metricsChartRenderStyle'
+import type { MetricsChartStyle } from '@/metricsComponent/infrastructure/rendering/chartLayer/types/metricsChartStyle'
 import { MetricsComponentLayer } from '@/metricsComponent/infrastructure/rendering/componentLayer/metricsComponentLayer'
 import type { EventMediator } from '@/utils/eventMediator'
 
 export class MetricsComponentApi extends RenderLayerDomainApi<MetricsComponentLayer> {
     constructor(eventMediator: EventMediator, windowMs: number) {
-        const refreshRateStyle: MetricsChartRenderStyle = {
+        const fpsStyle: MetricsChartStyle = {
             title: 'FPS',
             series: [
                 {
@@ -32,7 +31,7 @@ export class MetricsComponentApi extends RenderLayerDomainApi<MetricsComponentLa
             windowMs,
         }
 
-        const renderTimeStyle: MetricsChartRenderStyle = {
+        const timeStyle: MetricsChartStyle = {
             title: 'Time (ms)',
             series: [
                 {
@@ -63,23 +62,12 @@ export class MetricsComponentApi extends RenderLayerDomainApi<MetricsComponentLa
             windowMs,
         }
 
-        const component = new MetricsComponentLayer(refreshRateStyle, renderTimeStyle)
+        const component = new MetricsComponentLayer(fpsStyle, timeStyle)
         super(component, eventMediator)
     }
 
-    updateCharts(state: MetricsChartsState): void
-    /**
-     * TEMPORARY compatibility path for the single-series metrics state. The
-     * integration agent removes this overload once `MetricsObserver` publishes
-     * `MetricsChartsState`.
-     */
-    updateCharts(metricsPointsData: MetricsPoints): void
-    updateCharts(input: MetricsChartsState | MetricsPoints): void {
-        if ('fps' in input) {
-            this.component.updateCharts(input)
-            return
-        }
-        this.component.updateCharts(input)
+    updateCharts(state: MetricsChartsState): void {
+        this.component.updateCharts(state)
     }
 
     registerEvents(): void {}

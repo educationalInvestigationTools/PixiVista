@@ -154,26 +154,4 @@ describe('MetricsComponentApi multi-series updates', () => {
 
         expect(timeLegend!.layoutDesign.Items[2]!.valueText).toBe('—')
     })
-
-    it('keeps the temporary MetricsPoints overload compiling and working', () => {
-        const api = buildApi()
-        const updatePointsData = vi.spyOn(MetricsChartLayer.prototype, 'updatePointsData')
-
-        api.updateCharts({
-            refreshRatePointsData: {
-                points: [{ x: 0, y: 60 }],
-                minValue: 0,
-                maxValue: 60,
-                currentValue: 60,
-            },
-            renderTimePointsData: {
-                points: [{ x: 0, y: 5 }],
-                minValue: 0,
-                maxValue: 5,
-                currentValue: 5,
-            },
-        })
-
-        expect(updatePointsData).toHaveBeenCalledTimes(2)
-    })
 })

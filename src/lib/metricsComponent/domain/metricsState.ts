@@ -1,6 +1,4 @@
 import type { Point2D } from '@/core/types/point2D'
-import type { PointsData } from '@/metricsComponent/domain/types/pointsData'
-import type { MetricsPoints } from '@/metricsComponent/domain/types/metricsPoints'
 import type { MetricsChartsState } from '@/metricsComponent/domain/types/metricsChartsState'
 import {
     MetricsSeriesIds,
@@ -142,24 +140,6 @@ export class MetricsState {
             : this.samples[this.samples.length - 1]!.timestampMs
     }
 
-    /**
-     * Compatibility view for the untouched single-series rendering layer.
-     * The integration replaces this with {@link CurrentChartsState}.
-     */
-    get CurrentState(): MetricsPoints {
-        const charts = this.CurrentChartsState
-        const refreshRateSeries = charts.fps.series.find(
-            (series) => series.id === MetricsSeriesIds.refreshRate,
-        )
-        const cpuRenderTimeSeries = charts.time.series.find(
-            (series) => series.id === MetricsSeriesIds.cpuRenderTime,
-        )
-        return {
-            refreshRatePointsData: this.buildCompatibilityPoints(refreshRateSeries),
-            renderTimePointsData: this.buildCompatibilityPoints(cpuRenderTimeSeries),
-        }
-    }
-
     get CurrentChartsState(): MetricsChartsState {
         const decimatedSamples = decimateSamples(this.samples)
         return {
@@ -210,35 +190,6 @@ export class MetricsState {
             series,
             minValue: 0,
             maxValue: Math.max(maxValue, 1),
-        }
-    }
-
-    private buildCompatibilityPoints(series: MetricsSeriesPoints | undefined): PointsData {
-        if (series === undefined || series.points.length === 0) {
-            return {
-                points: [],
-                minValue: 0,
-                maxValue: 0,
-                currentValue: 0,
-            }
-        }
-
-        const points: Point2D[] = []
-        let maxValue = 0
-        for (const point of series.points) {
-            if (point === null) {
-                continue
-            }
-            points.push(point)
-            maxValue = Math.max(maxValue, point.y)
-        }
-        return {
-            points,
-            minValue: 0,
-            // The legacy chart layer divides by (max - min); a flat zero
-            // series needs a non-zero range to avoid NaN.
-            maxValue: maxValue > 0 ? maxValue : 1,
-            currentValue: series.currentValue ?? 0,
         }
     }
 }

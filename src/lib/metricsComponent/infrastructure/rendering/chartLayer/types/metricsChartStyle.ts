@@ -12,9 +12,4 @@ export type MetricsChartStyle = {
     title: string
     series: readonly MetricsSeriesStyle[]
     windowMs: number
-    // Legacy fields kept until the rendering workstream adopts series styles.
-    unit: string
-    lineColor: string
-    fillColor: string
-    gridColor: string
 }
