@@ -6,8 +6,9 @@ import { SharedFontSizeResolver } from "@/infrastructure/rendering/labelLayer/fo
 import type { FontSizeSlot } from "@/infrastructure/rendering/labelLayer/fontFitting/types"
 import { LabelLayout } from "@/infrastructure/rendering/labelLayer/labelLayout"
 import type { LabelDescription, TextAlignments } from "@/infrastructure/rendering/labelLayer/types/types"
-import { MeasureText } from "@/infrastructure/rendering/labelLayer/utils/textMeasurement"
-import {Text} from 'pixi.js'
+import { MeasureText, sharedTextMeasurement } from "@/infrastructure/rendering/labelLayer/utils/textMeasurement"
+import { themeManager } from "@/infrastructure/themes/themeManager"
+import { Text } from 'pixi.js'
 
 export const LabelSizingModes = {
     AutoFit: 'autoFit',
@@ -20,9 +21,13 @@ export class LabelLayer extends RenderLayer<LabelLayout> {
     private readonly sizingMode: LabelSizingMode
     private textGraphics?: Text
     private readonly measureText = new MeasureText()
-    private readonly fontSizeResolver = new SharedFontSizeResolver(this.measureText)
+    private readonly fontSizeResolver = new SharedFontSizeResolver(sharedTextMeasurement)
     private _customFontSize?: number
     private _fittedFontSize?: number
+    private appliedText?: string
+    private appliedFontSize?: number
+    private appliedAlignment?: TextAlignments
+    private appliedTheme?: string
 
     constructor(labelDescription: LabelDescription, sizingMode: LabelSizingMode) {
         super(new LabelLayout())
@@ -32,6 +37,10 @@ export class LabelLayer extends RenderLayer<LabelLayout> {
 
     get Text(): string {
         return this.labelDescription.text
+    }
+
+    get TextAlignment(): TextAlignments {
+        return this.labelDescription.textAlignment
     }
 
     buildFontSizeSlot(): FontSizeSlot {
@@ -50,25 +59,50 @@ export class LabelLayer extends RenderLayer<LabelLayout> {
         }
         const result = this.fontSizeResolver.resolve([this.buildFontSizeSlot()])
         this._fittedFontSize = result.fontSize
+        this._needsRendering = true
     }
 
     protected _draw(): void {
-        this.removeCurrentText()
-
-        if (this.labelDescription.text.length === 0) {
-            return
-        }
-        const { text: labelText, textAlignment } = this.labelDescription
+        const { text, textAlignment } = this.labelDescription
         const fontSize = this._customFontSize ?? this._fittedFontSize
-        if (fontSize === undefined) {
+        if (text.length === 0 || fontSize === undefined) {
+            this.removeCurrentText()
             return
         }
-        const text = this.buildText(labelText, fontSize, textAlignment)
-        text.x = this.resolveTextX(text.width, textAlignment)
-        text.y = this.layoutDesign.centeredY(text.height)
 
-        this.container.addChild(text)
-        this.textGraphics = text
+        const currentTheme = themeManager.CurrentTheme
+        if (this.textGraphics === undefined) {
+            const textGraphics = new Text({
+                text,
+                style: this.measureText.resolveTextStyle(fontSize, textAlignment),
+            })
+            this.container.addChild(textGraphics)
+            this.textGraphics = textGraphics
+            this.appliedText = text
+            this.appliedFontSize = fontSize
+            this.appliedAlignment = textAlignment
+        } else {
+            if (this.appliedText !== text) {
+                this.textGraphics.text = text
+                this.appliedText = text
+            }
+            if (
+                this.appliedTheme !== currentTheme ||
+                this.appliedFontSize !== fontSize ||
+                this.appliedAlignment !== textAlignment
+            ) {
+                this.textGraphics.style = this.measureText.resolveTextStyle(
+                    fontSize,
+                    textAlignment,
+                )
+                this.appliedFontSize = fontSize
+                this.appliedAlignment = textAlignment
+            }
+        }
+        this.appliedTheme = currentTheme
+
+        this.textGraphics.x = this.resolveTextX(this.textGraphics.width, textAlignment)
+        this.textGraphics.y = this.layoutDesign.centeredY(this.textGraphics.height)
     }
 
     get Children(): RenderLayer<LayoutDesign>[] {
@@ -80,6 +114,15 @@ export class LabelLayer extends RenderLayer<LabelLayout> {
             return
         }
         this._customFontSize = fontSize
+        this._needsRendering = true
+    }
+
+    setTextAlignment(textAlignment: TextAlignments) {
+        if (textAlignment === this.labelDescription.textAlignment) {
+            return
+        }
+        this.labelDescription.textAlignment = textAlignment
+        this.setFittedFontSize()
         this._needsRendering = true
     }
 
@@ -108,13 +151,10 @@ export class LabelLayer extends RenderLayer<LabelLayout> {
         this.container.removeChild(this.textGraphics)
         this.textGraphics.destroy()
         this.textGraphics = undefined
-    }
-
-    private buildText(textValue: string, fontSize: number, textAlignment: TextAlignments): Text {
-        return new Text({
-            text: textValue,
-            style: this.measureText.resolveTextStyle(fontSize, textAlignment),
-        })
+        this.appliedText = undefined
+        this.appliedFontSize = undefined
+        this.appliedAlignment = undefined
+        this.appliedTheme = undefined
     }
 
     private resolveTextX(textWidth: number, textAlignment: TextAlignments): number {
@@ -131,6 +171,5 @@ export class LabelLayer extends RenderLayer<LabelLayout> {
 
     protected _destroy(): void {
         this.removeCurrentText()
-        this.textGraphics?.destroy()
     }
 }

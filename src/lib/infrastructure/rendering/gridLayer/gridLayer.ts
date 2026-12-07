@@ -9,41 +9,78 @@ import type { TextAlignments } from "@/infrastructure/rendering/labelLayer/types
 import { LineLabelsLayer } from "@/infrastructure/rendering/lineLabelsLayer/lineLabelsLayer"
 import type { LineLayerDescription } from "@/infrastructure/rendering/lineLabelsLayer/types/lineLayerDescription"
 
+type CachedLabelDescription = {
+    divisions: number
+    description: LineLayerDescription
+}
 
 export class GridLayer extends RenderLayer<GridLayout> {
     private lineLabels: Map<Side, LineLabelsLayer> = new Map()
+    private labelDescriptions: Map<Side, CachedLabelDescription> = new Map()
 
     constructor() {
-        const gridLayout = new GridLayout({ sides: new Map() })
-        super(gridLayout)
-        this.buildLineLabels()
+        super(new GridLayout({ sides: new Map() }))
     }
 
-    private buildLineLabels() {
-        for (const [_side, child] of this.lineLabels) {
-            this.container.removeChild(child.container)
+    /**
+     * Builds the description for a side, reusing the previous one when the
+     * division count did not change. This keeps steady-state resizes free of
+     * per-side description/array allocation.
+     */
+    private buildDescription(side: Side): LineLayerDescription {
+        const orientation = getOrientationGivenSide(side)
+        const divisions = Math.max(
+            1,
+            orientation === 'vertical'
+                ? this.layoutDesign.verticalDivisions
+                : this.layoutDesign.horizontalDivisions,
+        )
+        const cached = this.labelDescriptions.get(side)
+        if (cached !== undefined && cached.divisions === divisions) {
+            return cached.description
         }
-        this.lineLabels = new Map()
-        for (const [side, _] of this.layoutDesign.gridLayoutDescription.sides) {
-            const orientation = getOrientationGivenSide(side)
-            const divisions =
-                (orientation === 'vertical')
-                    ? this.layoutDesign.verticalDivisions
-                    : this.layoutDesign.horizontalDivisions
-            const positions = []
-            for (let i = 0; i <= divisions; i++) {
-                positions.push(i * (1 / divisions))
-            }
-            const description: LineLayerDescription = {
-                positionsNormalized: positions,
-                orientation: oppositeOrientation(orientation),
-                alignmentCallback: this.buildAlignmentCallback(side),
-            }
-            const child = new LineLabelsLayer(description)
-            this.lineLabels.set(side, child)
-            this.container.addChild(child.container)
-            this.updateLabels(side)
+        const positionsNormalized: number[] = []
+        for (let i = 0; i <= divisions; i++) {
+            positionsNormalized.push(i / divisions)
         }
+        const description: LineLayerDescription = {
+            positionsNormalized,
+            orientation: oppositeOrientation(orientation),
+            alignmentCallback: this.buildAlignmentCallback(side),
+        }
+        this.labelDescriptions.set(side, { divisions, description })
+        return description
+    }
+
+    /**
+     * Reconciles the label layers with the configured sides, reusing existing
+     * layers. Returns the sides whose label count changed and therefore need
+     * their texts refreshed.
+     */
+    private reconcileLabelSides(): Side[] {
+        const changedSides: Side[] = []
+        for (const [side, child] of this.lineLabels) {
+            if (!this.layoutDesign.gridLayoutDescription.sides.has(side)) {
+                this.container.removeChild(child.container)
+                this.lineLabels.delete(side)
+                this.labelDescriptions.delete(side)
+                child.destroy()
+            }
+        }
+        for (const side of this.layoutDesign.gridLayoutDescription.sides.keys()) {
+            let child = this.lineLabels.get(side)
+            if (child === undefined) {
+                child = new LineLabelsLayer(this.buildDescription(side))
+                this.lineLabels.set(side, child)
+                this.container.addChild(child.container)
+                changedSides.push(side)
+                continue
+            }
+            if (child.updateDescription(this.buildDescription(side))) {
+                changedSides.push(side)
+            }
+        }
+        return changedSides
     }
 
     addLabelSide(side: Side, labelGenerator: (arg0: number) => string) {
@@ -88,25 +125,30 @@ export class GridLayer extends RenderLayer<GridLayout> {
 
     _updatePosition(positionData: Point2D): void {
         this.layoutDesign.updatePosData(positionData)
-        this.syncLabels()
+        this.syncLabelPositions()
     }
 
-    private syncLabels() {
+    private syncLabelPositions() {
+        for (const [side, child] of this.lineLabels) {
+            child.updatePosition(this.layoutDesign.buildLabelsPosition(side))
+        }
+    }
+
+    private syncLabelGeometry() {
         for (const [side, child] of this.lineLabels) {
             child.updatePosition(this.layoutDesign.buildLabelsPosition(side))
             child.updateSize(this.layoutDesign.buildLabelsSize(side))
         }
     }
 
-    private updateDivisions() {
-        this.layoutDesign.updateDivisions()
-        this.buildLineLabels()
-    }
-
     _updateSize(sizeData: SizeData): void {
         this.layoutDesign.updateSizeData(sizeData)
-        this.updateDivisions()
-        this.syncLabels()
+        this.layoutDesign.updateDivisions()
+        const changedSides = this.reconcileLabelSides()
+        for (const side of changedSides) {
+            this.updateLabels(side)
+        }
+        this.syncLabelGeometry()
     }
 
     protected _draw() {
@@ -147,21 +189,15 @@ export class GridLayer extends RenderLayer<GridLayout> {
 
     updateLabels(side: Side) {
         const layer = this.lineLabels.get(side)
-        if (layer !== undefined) {
-            const generator = this.layoutDesign.gridLayoutDescription.sides.get(side)
-            if (generator !== undefined) {
-                const orientation = getOrientationGivenSide(side)
-                const divisions =
-                    (orientation === 'vertical')
-                        ? this.layoutDesign.verticalDivisions
-                        : this.layoutDesign.horizontalDivisions
-                const positions = []
-                for (let i = 0; i <= divisions; i++) {
-                    positions.push(i * (1 / divisions))
-                }
-                layer.updateLabelsText(positions.map((x) => generator(x)))
-            }
+        if (layer === undefined) {
+            return
         }
+        const generator = this.layoutDesign.gridLayoutDescription.sides.get(side)
+        if (generator === undefined) {
+            return
+        }
+        const positions = layer.layoutDesign.description.positionsNormalized
+        layer.updateLabelsText(positions.map((position) => generator(position)))
     }
 
     protected _destroy(): void {

@@ -65,8 +65,10 @@ export class PlotComponentLayer extends RenderLayer<PlotComponentLayout> {
 
     _updateSize(sizeData: SizeData): void {
         this.layoutDesign.updateSizeData(sizeData)
-        this.channelsLayer.updateSize(this.layoutDesign.buildChannelsSize())
-        this.channelsLayer.updatePosition(this.layoutDesign.buildChannelsPos())
+        this.channelsLayer.updateLayout(
+            this.layoutDesign.buildChannelsSize(),
+            this.layoutDesign.buildChannelsPos(),
+        )
     }
 
     protected _destroy(): void {
