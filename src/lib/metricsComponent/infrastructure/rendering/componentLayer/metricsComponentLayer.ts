@@ -1,31 +1,27 @@
-import type { LayoutDesign } from "@/core/rendering/layoutDesign"
-import { RenderLayer } from "@/core/rendering/renderLayer"
-import { themeManager } from "@/infrastructure/themes/themeManager"
-import type { Point2D } from "@/core/types/point2D"
-import type { SizeData } from "@/core/types/sizeData"
-import type { MetricsPoints } from "@/metricsComponent/domain/types/metricsPoints"
-import { MetricsChartLayer } from "@/metricsComponent/infrastructure/rendering/chartLayer/metricsChartLayer"
-import type { MetricsChartStyle } from "@/metricsComponent/infrastructure/rendering/chartLayer/types/metricsChartStyle"
-import { MetricsComponentLayout } from "@/metricsComponent/infrastructure/rendering/componentLayer/metricsComponentLayout"
-
+import type { LayoutDesign } from '@/core/rendering/layoutDesign'
+import { RenderLayer } from '@/core/rendering/renderLayer'
+import { themeManager } from '@/infrastructure/themes/themeManager'
+import type { Point2D } from '@/core/types/point2D'
+import type { SizeData } from '@/core/types/sizeData'
+import type { MetricsChartsState } from '@/metricsComponent/domain/types/metricsChartsState'
+import type { MetricsPoints } from '@/metricsComponent/domain/types/metricsPoints'
+import { MetricsChartLayer } from '@/metricsComponent/infrastructure/rendering/chartLayer/metricsChartLayer'
+import type { MetricsChartRenderStyle } from '@/metricsComponent/infrastructure/rendering/chartLayer/types/metricsChartRenderStyle'
+import { MetricsComponentLayout } from '@/metricsComponent/infrastructure/rendering/componentLayer/metricsComponentLayout'
 
 export class MetricsComponentLayer extends RenderLayer<MetricsComponentLayout> {
     private readonly refreshRateChartLayer: MetricsChartLayer
     private readonly renderTimeChartLayer: MetricsChartLayer
 
     constructor(
-        refreshRateStyle: MetricsChartStyle,
-        renderTimeStyles: MetricsChartStyle,
+        refreshRateStyle: MetricsChartRenderStyle,
+        renderTimeStyles: MetricsChartRenderStyle,
     ) {
         super(new MetricsComponentLayout())
 
-        this.refreshRateChartLayer = new MetricsChartLayer(
-            refreshRateStyle,
-        )
+        this.refreshRateChartLayer = new MetricsChartLayer(refreshRateStyle)
 
-        this.renderTimeChartLayer = new MetricsChartLayer(
-            renderTimeStyles,
-        )
+        this.renderTimeChartLayer = new MetricsChartLayer(renderTimeStyles)
 
         this.container.addChild(this.refreshRateChartLayer.container)
         this.container.addChild(this.renderTimeChartLayer.container)
@@ -35,9 +31,21 @@ export class MetricsComponentLayer extends RenderLayer<MetricsComponentLayout> {
         return [this.refreshRateChartLayer, this.renderTimeChartLayer]
     }
 
-    updateCharts(metricsPoints: MetricsPoints) {
-        this.refreshRateChartLayer.updatePointsData(metricsPoints.refreshRatePointsData)
-        this.renderTimeChartLayer.updatePointsData(metricsPoints.renderTimePointsData)
+    updateCharts(state: MetricsChartsState): void
+    /**
+     * TEMPORARY compatibility path for the single-series metrics state. The
+     * integration agent removes this overload once `MetricsObserver` publishes
+     * `MetricsChartsState`.
+     */
+    updateCharts(metricsPoints: MetricsPoints): void
+    updateCharts(input: MetricsChartsState | MetricsPoints): void {
+        if ('fps' in input) {
+            this.refreshRateChartLayer.updateChartSeries(input.fps)
+            this.renderTimeChartLayer.updateChartSeries(input.time)
+            return
+        }
+        this.refreshRateChartLayer.updatePointsData(input.refreshRatePointsData)
+        this.renderTimeChartLayer.updatePointsData(input.renderTimePointsData)
     }
 
     protected _draw(): void {
@@ -64,7 +72,5 @@ export class MetricsComponentLayer extends RenderLayer<MetricsComponentLayout> {
         this.renderTimeChartLayer.updatePosition(this.layoutDesign.buildRenderTimeChartPosition())
     }
 
-    protected _destroy(): void {
-
-    }
+    protected _destroy(): void {}
 }
