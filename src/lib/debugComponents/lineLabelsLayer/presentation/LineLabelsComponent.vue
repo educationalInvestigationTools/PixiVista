@@ -3,7 +3,6 @@ import { onBeforeUnmount, onMounted, ref } from 'vue';
 
 import { DestroyCommand } from '@/application/commands/destroyCommand';
 import { usePerformanceMetricsBridge } from '@/metricsComponent/presentation/utils/usePerformanceMetricsBridge';
-import { useResizeObserver } from '@/presentation/utils/useResizeObserver';
 import MetricsComponent from '@/metricsComponent/presentation/MetricsComponent.vue';
 import { LineLabelsContainer } from '@/debugComponents/lineLabelsLayer/domain/lineLabelsContainer';
 
@@ -13,9 +12,6 @@ const {
     performanceMetricsRef,
     bindPerformanceMetrics,
 } = usePerformanceMetricsBridge()
-const {
-    bindResizeObserver,
-} = useResizeObserver()
 let lineLabelContainer: LineLabelsContainer | null = null
 
 
@@ -27,7 +23,6 @@ onMounted(async () => {
     await lineLabelContainer.init(htmlContainerRef.value)
 
     const eventMediator = lineLabelContainer.eventMediator
-    bindResizeObserver(htmlContainerRef, eventMediator)
     bindPerformanceMetrics(eventMediator)
 })
 

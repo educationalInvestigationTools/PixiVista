@@ -30,10 +30,7 @@ export class PixiRenderer {
     }
 
     async init() {
-        const sizeData = {
-            width: this._canvas.clientWidth,
-            height: this._canvas.clientHeight,
-        }
+        const sizeData = this.sizeData()
         const theme = themeManager.colors
         await this.app.init({
             width: sizeData.width,

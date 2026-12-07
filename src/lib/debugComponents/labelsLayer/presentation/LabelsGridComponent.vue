@@ -6,7 +6,6 @@ import { ChangeCellTextCommand } from '@/debugComponents/labelsLayer/application
 import { LabelsContainer } from '@/debugComponents/labelsLayer/domain/labelsContainer'
 import { generateRandomString } from '@/debugComponents/labelsLayer/utils/utils'
 import { usePerformanceMetricsBridge } from '@/metricsComponent/presentation/utils/usePerformanceMetricsBridge'
-import { useResizeObserver } from '@/presentation/utils/useResizeObserver'
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 import MetricsComponent from '@/metricsComponent/presentation/MetricsComponent.vue';
 
@@ -19,9 +18,6 @@ const {
     performanceMetricsRef,
     bindPerformanceMetrics,
 } = usePerformanceMetricsBridge()
-const {
-    bindResizeObserver,
-} = useResizeObserver()
 let labelsContainer: LabelsContainer | null = null
 
 const toggleAllText = ref<boolean>(false)
@@ -60,7 +56,6 @@ onMounted(async () => {
         htmlContainerRef.value,
     )
     const eventMediator = labelsContainer.eventMediator
-    bindResizeObserver(htmlContainerRef, eventMediator)
     bindPerformanceMetrics(eventMediator)
 
     htmlContainerRef.value.addEventListener('pointerdown', handlePointerDown)
