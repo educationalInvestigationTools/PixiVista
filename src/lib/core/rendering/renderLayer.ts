@@ -9,6 +9,7 @@ export abstract class RenderLayer<LayoutData extends LayoutDesign> {
     container: Container = new Container()
     layoutDesign: LayoutData
     protected _needsRendering: boolean = true
+    private _pendingSize: SizeData | null = null
 
     protected constructor(layoutData: LayoutData) {
         this.layoutDesign = layoutData
@@ -18,6 +19,12 @@ export abstract class RenderLayer<LayoutData extends LayoutDesign> {
     protected abstract _draw(): void
 
     Draw(): void {
+        if (this._pendingSize) {
+            const sizeData = this._pendingSize
+            this._pendingSize = null
+            this.updateSize(sizeData)
+        }
+
         this.container.position.set(this.layoutDesign.x, this.layoutDesign.y)
         if (this._needsRendering) {
             this.graphics.clear()
@@ -36,6 +43,22 @@ export abstract class RenderLayer<LayoutData extends LayoutDesign> {
         this._needsRendering = true
     }
     protected abstract _updatePosition(positionData: Point2D): void
+
+    protected get hasPendingSize(): boolean {
+        return this._pendingSize !== null
+    }
+
+    requestSize(sizeData: SizeData) {
+        if (
+            this.layoutDesign.width === sizeData.width &&
+            this.layoutDesign.height === sizeData.height
+        ) {
+            this._pendingSize = null
+            return
+        }
+
+        this._pendingSize = { width: sizeData.width, height: sizeData.height }
+    }
 
     updateSize(sizeData: SizeData) {
         this._updateSize(sizeData)

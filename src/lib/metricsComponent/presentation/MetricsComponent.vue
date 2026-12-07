@@ -4,7 +4,6 @@ import { DestroyCommand } from '@/application/commands/destroyCommand';
 import type { PerformanceMetrics } from '@/core/types/performanceMetrics';
 import { AddPerformanceMetricsCommand } from '@/metricsComponent/application/commands/addPerformanceMetricsCommand';
 import { MetricsContainer } from '@/metricsComponent/domain/metricsContainer';
-import { useResizeObserver } from '@/presentation/utils/useResizeObserver';
 import { ref, onMounted, watch, onBeforeUnmount } from 'vue';
 
 
@@ -15,9 +14,6 @@ const props = defineProps<{
 
 const htmlContainerRef = ref<HTMLDivElement | null>(null)
 let metricsContainer: MetricsContainer | null = null
-const {
-    bindResizeObserver,
-} = useResizeObserver()
 
 const sizeInfo = ref('Waiting for metrics...')
 
@@ -30,8 +26,6 @@ onMounted(async () => {
     await metricsContainer.init(
         htmlContainerRef.value,
     )
-
-    bindResizeObserver(htmlContainerRef, metricsContainer.eventMediator)
 
     if (props.metrics) {
         await metricsContainer.eventMediator.publish(new AddPerformanceMetricsCommand(props.metrics))

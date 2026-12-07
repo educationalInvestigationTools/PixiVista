@@ -21,20 +21,8 @@ export class ComponentLayerLogicApi extends RenderLayerDomainApi<PlotComponentLa
         super(componentLayer, eventMediator)
     }
 
-    private addChannel(label: string) {
-        this.component.channelsLayer.addChannels([label])
-    }
-
-    private removeChannel(label: string) {
-        this.component.channelsLayer.removeChannel(label)
-    }
-
     private async changeChannelVisibility(command: ChangeChannelVisibilityCommand) {
-        if (!command.visibility) {
-            this.removeChannel(command.channelLabel)
-        } else {
-            this.addChannel(command.channelLabel)
-        }
+        this.component.requestVisibility(command.channelLabel, command.visibility)
     }
 
     async updateSignalData(signals: OneDimNormalizedSignal[]) {

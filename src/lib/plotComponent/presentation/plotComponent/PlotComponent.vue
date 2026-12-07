@@ -9,7 +9,6 @@ import { useKeysForViewPort } from '@/plotComponent/presentation/plotComponent/u
 import { usePinchForZoom } from '@/plotComponent/presentation/plotComponent/utils/usePinchForZoom'
 import { useWheelForZoom } from '@/plotComponent/presentation/plotComponent/utils/useWheelForZoom'
 
-import { useResizeObserver } from '@/presentation/utils/useResizeObserver'
 import { isTextSelectionTarget } from '@/presentation/utils/textSelection'
 import { ref, computed, onMounted, onBeforeUnmount, useId, type Ref } from 'vue'
 import SliderComponent from '@/presentation/sliderComponent/SliderComponent.vue'
@@ -92,7 +91,6 @@ const canZoomOut = computed(() => canZoomOutViewPort(viewPortRef.value.lengthSec
 const resetDisabled = computed(() => isInitialViewPort(viewPortRef.value))
 
 const { performanceMetricsRef, bindPerformanceMetrics } = usePerformanceMetricsBridge()
-const { bindResizeObserver } = useResizeObserver()
 
 const showMetricsPanel = ref(true)
 const showAnnotationsPanel = ref(true)
@@ -273,7 +271,6 @@ onMounted(async () => {
 
     await diContainer.init(htmlContainerRef.value, props.signalSourcesManager, props.workerCallback)
     updateViewPort(viewPortRef.value.startSeconds, viewPortRef.value.lengthSeconds)
-    bindResizeObserver(htmlContainerRef, diContainer.eventMediator)
     bindPerformanceMetrics(diContainer.eventMediator)
 })
 
