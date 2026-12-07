@@ -61,18 +61,15 @@ export function useNumberSettingControl(options: NumberSettingControlOptions) {
 
     let dragStartX = 0
     let dragStartValue = 0
+    let dragRectWidth = 0
     let dragActivated = false
 
     function valueFromDragDelta(clientX: number) {
-        const slider = sliderRef.value
-        if (!slider) return
-
-        const rect = slider.getBoundingClientRect()
-        if (rect.width <= 0) return
+        if (dragRectWidth <= 0) return
 
         const min = options.min()
         const max = options.max()
-        const delta = ((clientX - dragStartX) / rect.width) * (max - min)
+        const delta = ((clientX - dragStartX) / dragRectWidth) * (max - min)
         commitValue(snapToStep(dragStartValue + delta, min, max, stepSize.value))
     }
 
@@ -80,6 +77,7 @@ export function useNumberSettingControl(options: NumberSettingControlOptions) {
         onStart: (clientX) => {
             dragStartX = clientX
             dragStartValue = currentValue.value
+            dragRectWidth = sliderRef.value?.getBoundingClientRect().width ?? 0
             dragActivated = false
             sliderRef.value?.focus({ preventScroll: true })
         },

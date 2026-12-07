@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import assert from 'node:assert/strict'
 import { createApp, defineComponent, h, reactive } from 'vue'
-import { afterEach, describe, it } from 'vitest'
+import { afterEach, describe, it, vi } from 'vitest'
 import { useNumberSettingControl } from '../useNumberSettingControl'
 
 const SLIDER_WIDTH = 200
@@ -152,6 +152,17 @@ describe('useNumberSettingControl', () => {
 
         control.state.format = (value) => `${value.toFixed(1)}%`
         assert.equal(control.api.displayValue.value, '25.0%')
+    })
+
+    it('measures the slider once per drag', () => {
+        const control = mountControl({ value: 50 })
+        const rectSpy = vi.spyOn(control.host, 'getBoundingClientRect')
+
+        control.host.dispatchEvent(pointerEvent('pointerdown', { clientX: 10 }))
+        window.dispatchEvent(pointerEvent('pointermove', { clientX: 40 }))
+        window.dispatchEvent(pointerEvent('pointermove', { clientX: 70 }))
+
+        assert.equal(rectSpy.mock.calls.length, 1)
     })
 
     it('requires the drag threshold and adjusts from the press anchor', () => {
