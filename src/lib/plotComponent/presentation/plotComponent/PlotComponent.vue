@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ContainerDestroyedDuringInitError } from '@/core/componentContainer'
 import { usePerformanceMetricsBridge } from '@/metricsComponent/presentation/utils/usePerformanceMetricsBridge'
 import { ChangeViewPortCommand } from '@/plotComponent/application/commands/changeViewPortCommand'
 import type { SignalSourceManager } from '@/plotComponent/application/interfaces/signalSource'
@@ -271,7 +272,17 @@ onMounted(async () => {
         () => viewPortRef.value.lengthSeconds,
     )
 
-    await diContainer.init(htmlContainerRef.value)
+    try {
+        await diContainer.init(htmlContainerRef.value)
+    } catch (error) {
+        if (error instanceof ContainerDestroyedDuringInitError) {
+            return
+        }
+        throw error
+    }
+    if (!diContainer) {
+        return
+    }
     updateViewPort(viewPortRef.value.startSeconds, viewPortRef.value.lengthSeconds)
     bindPerformanceMetrics(diContainer.eventMediator)
 })
@@ -308,8 +319,14 @@ function buildAnnotationsTree(): AnnotationNode[] {
     return [channelsRoot]
 }
 
-onBeforeUnmount(async () => {
-    await diContainer?.destroy()
+onBeforeUnmount(() => {
+    const container = diContainer
+    diContainer = null
+    if (container) {
+        void container.destroy().catch((error) => {
+            console.error('Failed to destroy plot container', error)
+        })
+    }
 })
 
 async function updateViewPort(startSeconds?: number, lengthSeconds?: number) {

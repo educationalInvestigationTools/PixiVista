@@ -1,9 +1,12 @@
 import type { SizeData } from '@/core/types/sizeData'
 
 export type PerformanceMetrics = {
-    renderTimeMs: number
+    refreshRateFps: number
+    averageRefreshRateFps: number
+    frameTimeMs: number
+    cpuRenderTimeMs: number
+    inputToSubmitMs: number | null
     sizeData: SizeData
     resolution: number
-    refreshRateFps: number
-    observedAt : Date
+    observedAt: Date
 }

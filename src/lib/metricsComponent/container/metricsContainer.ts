@@ -4,18 +4,43 @@ import {
     type ContainerConfiguration,
     type ContainerContext,
 } from '@/core/componentContainer'
+import { RenderManager } from '@/core/rendering/renderManager'
 import { AUTO_CANVAS_TOUCH_ACTION } from '@/core/types/canvasTouchAction'
+import type { PerformanceMetrics } from '@/core/types/performanceMetrics'
 import {
     AddPerformanceMetricsCommandEventLabel,
     type AddPerformanceMetricsCommand,
 } from '@/metricsComponent/application/commands/addPerformanceMetricsCommand'
 import { MetricsComponentApi } from '@/metricsComponent/domain/metricsComponentApi'
+import {
+    metricsCanvasMaxFps,
+    normalizeMetricsDisplayIntervalMs,
+} from '@/metricsComponent/domain/metricsDisplay'
 import { MetricsObserver } from '@/metricsComponent/domain/metricsObserver'
-import { MetricsState } from '@/metricsComponent/domain/metricsState'
+import { MetricsState, type MetricsSample } from '@/metricsComponent/domain/metricsState'
 
 const WINDOW_MS = 1000 * 60
 
+export type MetricsContainerOptions = {
+    displayIntervalMs?: number
+    onDisplay?: (metrics: PerformanceMetrics) => void
+    initialMetrics?: PerformanceMetrics
+}
+
 export class MetricsContainer extends ComponentContainer<MetricsComponentApi> {
+    private readonly displayIntervalMs: number
+    private readonly onDisplay?: (metrics: PerformanceMetrics) => void
+    private readonly initialMetrics?: PerformanceMetrics
+    private latestMetrics?: PerformanceMetrics
+    private displayedOnce = false
+
+    constructor(options: MetricsContainerOptions = {}) {
+        super()
+        this.displayIntervalMs = normalizeMetricsDisplayIntervalMs(options.displayIntervalMs)
+        this.onDisplay = options.onDisplay
+        this.initialMetrics = options.initialMetrics
+    }
+
     protected get canvasTouchAction(): CanvasTouchAction {
         return AUTO_CANVAS_TOUCH_ACTION
     }
@@ -24,22 +49,64 @@ export class MetricsContainer extends ComponentContainer<MetricsComponentApi> {
         return new MetricsComponentApi(this.eventMediator, WINDOW_MS)
     }
 
+    protected createRenderManager(htmlElement: HTMLElement): RenderManager {
+        return new RenderManager(htmlElement, this.eventMediator, {
+            maxFps: metricsCanvasMaxFps(this.displayIntervalMs),
+            publishMetrics: false,
+        })
+    }
+
     protected configure({
         componentApi,
     }: ContainerContext<MetricsComponentApi>): ContainerConfiguration {
         const state = new MetricsState(WINDOW_MS)
+        if (this.initialMetrics) {
+            this.pushMetrics(state, this.initialMetrics)
+        }
+
+        const observer = new MetricsObserver(
+            state,
+            componentApi,
+            this.displayIntervalMs,
+            () => this.displayLatest(),
+        )
 
         this.eventMediator.addHandler<AddPerformanceMetricsCommand>(
             AddPerformanceMetricsCommandEventLabel,
             async (command) => {
-                state.pushSample({
-                    timestampMs: command.performanceMetrics.observedAt.getTime(),
-                    renderTimeMs: command.performanceMetrics.renderTimeMs,
-                    refreshRateFps: command.performanceMetrics.refreshRateFps,
-                })
+                const performanceMetrics = command.performanceMetrics
+                this.latestMetrics = performanceMetrics
+                state.pushSample(this.toSample(performanceMetrics))
+                if (!this.displayedOnce) {
+                    void observer.refreshNow()
+                }
             },
         )
 
-        return { observers: [new MetricsObserver(state, componentApi)] }
+        return { observers: [observer] }
+    }
+
+    private toSample(performanceMetrics: PerformanceMetrics): MetricsSample {
+        return {
+            timestampMs: performanceMetrics.observedAt.getTime(),
+            refreshRateFps: performanceMetrics.refreshRateFps,
+            averageRefreshRateFps: performanceMetrics.averageRefreshRateFps,
+            frameTimeMs: performanceMetrics.frameTimeMs,
+            cpuRenderTimeMs: performanceMetrics.cpuRenderTimeMs,
+            inputToSubmitMs: performanceMetrics.inputToSubmitMs,
+        }
+    }
+
+    private pushMetrics(state: MetricsState, performanceMetrics: PerformanceMetrics) {
+        this.latestMetrics = performanceMetrics
+        state.pushSample(this.toSample(performanceMetrics))
+    }
+
+    private displayLatest() {
+        if (this.latestMetrics === undefined) {
+            return
+        }
+        this.displayedOnce = true
+        this.onDisplay?.(this.latestMetrics)
     }
 }
