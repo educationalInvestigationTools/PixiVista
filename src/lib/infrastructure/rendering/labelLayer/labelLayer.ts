@@ -6,7 +6,7 @@ import { SharedFontSizeResolver } from "@/infrastructure/rendering/labelLayer/fo
 import type { FontSizeSlot } from "@/infrastructure/rendering/labelLayer/fontFitting/types"
 import { LabelLayout } from "@/infrastructure/rendering/labelLayer/labelLayout"
 import type { LabelDescription, TextAlignments } from "@/infrastructure/rendering/labelLayer/types/types"
-import { MeasureText, sharedTextMeasurement } from "@/infrastructure/rendering/labelLayer/utils/textMeasurement"
+import { sharedTextMeasurement, sharedTextStyles } from "@/infrastructure/rendering/labelLayer/utils/textMeasurement"
 import { themeManager } from "@/infrastructure/themes/themeManager"
 import { Text } from 'pixi.js'
 
@@ -20,8 +20,7 @@ export class LabelLayer extends RenderLayer<LabelLayout> {
     private readonly labelDescription: LabelDescription
     private readonly sizingMode: LabelSizingMode
     private textGraphics?: Text
-    private readonly measureText = new MeasureText()
-    private readonly fontSizeResolver = new SharedFontSizeResolver(sharedTextMeasurement)
+    private fontSizeResolver?: SharedFontSizeResolver
     private _customFontSize?: number
     private _fittedFontSize?: number
     private appliedText?: string
@@ -57,6 +56,9 @@ export class LabelLayer extends RenderLayer<LabelLayout> {
         if (this.sizingMode === LabelSizingModes.Shared) {
             return
         }
+        if (this.fontSizeResolver === undefined) {
+            this.fontSizeResolver = new SharedFontSizeResolver(sharedTextMeasurement)
+        }
         const result = this.fontSizeResolver.resolve([this.buildFontSizeSlot()])
         this._fittedFontSize = result.fontSize
         this._needsRendering = true
@@ -74,7 +76,7 @@ export class LabelLayer extends RenderLayer<LabelLayout> {
         if (this.textGraphics === undefined) {
             const textGraphics = new Text({
                 text,
-                style: this.measureText.resolveTextStyle(fontSize, textAlignment),
+                style: sharedTextStyles.resolveTextStyle(fontSize, textAlignment),
             })
             this.container.addChild(textGraphics)
             this.textGraphics = textGraphics
@@ -91,7 +93,7 @@ export class LabelLayer extends RenderLayer<LabelLayout> {
                 this.appliedFontSize !== fontSize ||
                 this.appliedAlignment !== textAlignment
             ) {
-                this.textGraphics.style = this.measureText.resolveTextStyle(
+                this.textGraphics.style = sharedTextStyles.resolveTextStyle(
                     fontSize,
                     textAlignment,
                 )

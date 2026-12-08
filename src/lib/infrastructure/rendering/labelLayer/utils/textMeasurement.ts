@@ -82,8 +82,12 @@ export class CachedTextMeasurement implements FontSizeMeasurementPort {
     }
 }
 
+// One style resolver for every label layer: styles are reused across labels
+// with the same font size and alignment, and may be shared by Pixi texts.
+export const sharedTextStyles = new MeasureText()
+
 // One cache for every label layer: measurements are theme-independent and
 // only depend on text, font size and alignment.
 export const sharedTextMeasurement: FontSizeMeasurementPort = new CachedTextMeasurement(
-    new MeasureText(),
+    sharedTextStyles,
 )
