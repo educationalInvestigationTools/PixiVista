@@ -1,80 +1,98 @@
 <script setup lang="ts">
-import { ContainerDestroyedDuringInitError } from '@/core/componentContainer'
 import { usePerformanceMetricsBridge } from '@/metricsComponent/presentation/utils/usePerformanceMetricsBridge'
-import { ChangeViewPortCommand } from '@/plotComponent/application/commands/changeViewPortCommand'
 import type { SignalSourceManager } from '@/plotComponent/application/interfaces/signalSource'
-import type { ViewPort } from '@/plotComponent/application/types/viewPort'
-import { PlotComponentContainer } from '@/plotComponent/container/plotComponentContainer'
-import { useKeysForViewPort } from '@/plotComponent/presentation/plotComponent/utils/useKeysForViewPort'
-import { usePinchForZoom } from '@/plotComponent/presentation/plotComponent/utils/usePinchForZoom'
-import { useWheelForZoom } from '@/plotComponent/presentation/plotComponent/utils/useWheelForZoom'
-
-import { isTextSelectionTarget } from '@/presentation/utils/textSelection'
-import { ref, computed, onMounted, onBeforeUnmount, useId, type Ref } from 'vue'
-import SliderComponent from '@/presentation/sliderComponent/SliderComponent.vue'
-import SettingsComponent from '@/presentation/settingsComponent/SettingsComponent.vue'
-import AnnotationsComponent from '@/presentation/annotationsComponent/AnnotationsComponent.vue'
-import MetricsComponent from '@/metricsComponent/presentation/MetricsComponent.vue'
-import {
-    ColorProperty,
-    ShapeProperty,
-    type AnnotationNode,
-} from '@/presentation/annotationsComponent/objectAnnotationData'
-import type { SliderViewPort } from '@/presentation/sliderComponent/types'
-import type { AnyUpdateChoice } from '@/presentation/settingsComponent/settingsChoice'
-import {
-    ChoiceTreeNode,
-    type SettingsTreeNode,
-    LabelTreeNode,
-} from '@/presentation/settingsComponent/settingsTreeNodes'
-import { commonSettingDescriptions } from '@/presentation/settingsComponent/settingDescriptions'
-import {
-    ChannelAnnotationNode,
-    RootAnnotationNode,
-} from '@/plotComponent/presentation/plotComponent/plotAnnotationNode'
-import { useViewPortDrag } from '@/plotComponent/presentation/plotComponent/utils/useHorizontalScrolling'
-import { isScaledViewport } from '@/plotComponent/presentation/plotComponent/utils/isScaledViewport'
-import { useViewportTouchAction } from '@/plotComponent/presentation/plotComponent/utils/useViewportTouchAction'
-import { ChangeCanvasResolutionCommand } from '@/application/commands/changeCanvasResolutionCommand'
-import { themeManager } from '@/infrastructure/themes/themeManager'
-import type { ThemeName } from '@/infrastructure/themes/theme'
-import { ChangeThemeCommand } from '@/application/commands/changeThemeCommand'
-import ZoomToolbar from '@/plotComponent/presentation/plotComponent/ZoomToolbar.vue'
+import type { PlotComponentContainer } from '@/plotComponent/container/plotComponentContainer'
+import { useChannelAnnotations } from '@/plotComponent/presentation/plotComponent/utils/useChannelAnnotations'
+import { usePlotContainer } from '@/plotComponent/presentation/plotComponent/utils/usePlotContainer'
+import { usePlotInteractions } from '@/plotComponent/presentation/plotComponent/utils/usePlotInteractions'
+import { usePlotSettings } from '@/plotComponent/presentation/plotComponent/utils/usePlotSettings'
+import { usePlotViewPort } from '@/plotComponent/presentation/plotComponent/utils/usePlotViewPort'
 import {
     INITIAL_VIEW_PORT_LENGTH_SECONDS,
     INITIAL_VIEW_PORT_START_SECONDS,
     MIN_VIEW_PORT_START_SECONDS,
-    ZOOM_IN_BUTTON_FACTOR,
-    ZOOM_OUT_BUTTON_FACTOR,
-    canZoomIn as canZoomInViewPort,
-    canZoomOut as canZoomOutViewPort,
-    clampViewPort,
-    isInitialViewPort,
-    zoomViewPortAt,
-    zoomViewPortAtCentre,
 } from '@/plotComponent/presentation/plotComponent/utils/viewPortZoom'
 import {
     detectPlatform,
     modifierLabelForPlatform,
 } from '@/plotComponent/presentation/plotComponent/utils/zoomModifiers'
+import ZoomToolbar from '@/plotComponent/presentation/plotComponent/ZoomToolbar.vue'
+import AnnotationsComponent from '@/presentation/annotationsComponent/AnnotationsComponent.vue'
+import SettingsComponent from '@/presentation/settingsComponent/SettingsComponent.vue'
+import SliderComponent from '@/presentation/sliderComponent/SliderComponent.vue'
+import MetricsComponent from '@/metricsComponent/presentation/MetricsComponent.vue'
+import { isTextSelectionTarget } from '@/presentation/utils/textSelection'
+import { onMounted, ref, shallowRef, useId } from 'vue'
 
 const props = defineProps<{
     workerCallback: () => Worker
     signalSourcesManager: SignalSourceManager
 }>()
 
-const heightPerChannel = ref(100)
-
 const htmlContainerRef = ref<HTMLDivElement | null>(null)
-let diContainer: PlotComponentContainer | null = null
+const containerRef = shallowRef<PlotComponentContainer | null>(null)
 
 const signalsLargestDurationSeconds = Math.max(
     ...props.signalSourcesManager.allSignalsBuildData.map((signal) => signal.totalSeconds),
 )
-const viewPortRef: Ref<ViewPort> = ref({
-    startSeconds: INITIAL_VIEW_PORT_START_SECONDS,
-    lengthSeconds: INITIAL_VIEW_PORT_LENGTH_SECONDS,
+
+function getEventMediator() {
+    return containerRef.value?.eventMediator ?? null
+}
+
+const {
+    heightPerChannel,
+    showMetricsPanel,
+    showAnnotationsPanel,
+    themeMode,
+    settingsTrees,
+    updateSettingChoice,
+    applyTheme,
+} = usePlotSettings({ getEventMediator })
+
+const {
+    annotations: annotationsTree,
+    visibleChannels,
+    rebuild: rebuildAnnotations,
+} = useChannelAnnotations({
+    signalSourcesManager: props.signalSourcesManager,
 })
+
+const {
+    viewPortRef,
+    canZoomIn,
+    canZoomOut,
+    resetDisabled,
+    updateViewPort,
+    zoomIn,
+    zoomOut,
+    resetViewPort,
+    updateViewPortFromSlider,
+    zoomAt,
+    zoomByFactor,
+    panByFraction,
+    syncViewPort,
+} = usePlotViewPort({
+    durationSeconds: signalsLargestDurationSeconds,
+    getEventMediator,
+})
+
+const { bindInteractions } = usePlotInteractions({
+    htmlContainerRef,
+    viewPortRef,
+    onPan: (nextSeconds) => updateViewPort(nextSeconds),
+    onZoomAt: zoomAt,
+    onZoomByFactor: zoomByFactor,
+    onPanByFraction: panByFraction,
+})
+
+const { createContainer, initializeContainer } = usePlotContainer({
+    containerRef,
+    signalSourcesManager: props.signalSourcesManager,
+    workerCallback: props.workerCallback,
+})
+
+const { performanceMetricsRef, bindPerformanceMetrics } = usePerformanceMetricsBridge()
 
 const zoomHelpId = useId()
 const initialWindowLabel = `${INITIAL_VIEW_PORT_START_SECONDS}–${INITIAL_VIEW_PORT_START_SECONDS + INITIAL_VIEW_PORT_LENGTH_SECONDS}`
@@ -86,294 +104,25 @@ const plotHelpText =
 
 const modifierLabel = modifierLabelForPlatform(detectPlatform())
 
-const canZoomIn = computed(() => canZoomInViewPort(viewPortRef.value.lengthSeconds))
-const canZoomOut = computed(() => canZoomOutViewPort(viewPortRef.value.lengthSeconds))
-const resetDisabled = computed(() => isInitialViewPort(viewPortRef.value))
-
-const { performanceMetricsRef, bindPerformanceMetrics } = usePerformanceMetricsBridge()
-
-const showMetricsPanel = ref(true)
-const showAnnotationsPanel = ref(true)
-const showMetricsSettingId = 'show-metrics-panel'
-const showAnnotationsSettingId = 'show-annotations-panel'
-const heightPerChannelSettingId = 'height-per-channel'
-const themeSettingId = 'theme-mode'
-const channelsRootId = 'channels'
-const channelsGroupLabel = 'Channels'
-const channelIdPrefix = 'channel:'
-const themeMode = ref(getInitialTheme())
-
-const canvasResolutionId = 'canvas-resolution'
-const canvasResolution = ref(0.2)
-
-const settingsTrees = computed<SettingsTreeNode[]>(() => [
-    new LabelTreeNode(
-        'visibility-settings',
-        'Visibility',
-        [
-            new ChoiceTreeNode({
-                id: showMetricsSettingId,
-                label: 'Metrics',
-                description: commonSettingDescriptions.metrics,
-                value: showMetricsPanel.value,
-            }),
-            new ChoiceTreeNode({
-                id: showAnnotationsSettingId,
-                label: 'Annotations',
-                description: commonSettingDescriptions.annotations,
-                value: showAnnotationsPanel.value,
-            }),
-        ],
-        'Panels that can be shown or hidden around the plot.',
-    ),
-    new LabelTreeNode(
-        'plot-settings',
-        'Plot',
-        [
-            new ChoiceTreeNode({
-                id: heightPerChannelSettingId,
-                label: 'Channel height',
-                description: commonSettingDescriptions.heightPerChannel,
-                value: heightPerChannel.value,
-                min: 60,
-                max: 200,
-                format: (x) => x + ' px',
-            }),
-        ],
-        'Layout options for the plot canvas.',
-    ),
-    new LabelTreeNode(
-        'personalization-settings',
-        'Personalization',
-        [
-            new ChoiceTreeNode({
-                id: themeSettingId,
-                label: 'Theme',
-                description: commonSettingDescriptions.theme,
-                value: themeMode.value,
-                options: ['dark', 'light'],
-                format: (value: string) => value.charAt(0).toUpperCase() + value.slice(1),
-            }),
-        ],
-        'Appearance settings for the interface.',
-    ),
-    new LabelTreeNode(
-        'quality',
-        'Quality',
-        [
-            new ChoiceTreeNode({
-                id: canvasResolutionId,
-                label: 'Canvas Resolution',
-                description: 'Resolution scale of the rendered plot. Higher values look sharper but cost more GPU time.',
-                value: canvasResolution.value,
-                min: 0,
-                max: 1,
-            }),
-        ],
-        'Rendering options that trade performance for image quality.',
-    ),
-])
-
-function updateSettingChoice(settingUpdate: AnyUpdateChoice) {
-    if (settingUpdate.id === showMetricsSettingId) {
-        showMetricsPanel.value = settingUpdate.value as boolean
-    }
-
-    if (settingUpdate.id === showAnnotationsSettingId) {
-        showAnnotationsPanel.value = settingUpdate.value as boolean
-    }
-
-    if (settingUpdate.id === themeSettingId) {
-        themeMode.value = settingUpdate.value as ThemeName
-        applyTheme(themeMode.value)
-    }
-
-    if (settingUpdate.id === heightPerChannelSettingId) {
-        heightPerChannel.value = settingUpdate.value as number
-    }
-
-    if (settingUpdate.id === canvasResolutionId) {
-        canvasResolution.value = settingUpdate.value as number
-        diContainer?.eventMediator.publish(
-            new ChangeCanvasResolutionCommand(canvasResolution.value),
-        )
-    }
-}
-
-const annotationsTree: Ref<AnnotationNode[]> = ref([])
-
-const visibleChannels = computed(() => {
-    if (annotationsTree.value.length === 0) return 0
-    const channelsNode = annotationsTree.value[0]!.children
-    return channelsNode.reduce((count, node) => {
-        return count + (node.visibility.Value ? 1 : 0)
-    }, 0)
-})
-
 onMounted(async () => {
-    if (!htmlContainerRef.value) {
+    const element = htmlContainerRef.value
+    if (!element) {
         return
     }
+
     applyTheme(themeMode.value)
 
-    diContainer = new PlotComponentContainer(
-        props.signalSourcesManager,
-        props.workerCallback,
-    )
-    annotationsTree.value = buildAnnotationsTree()
-    /*composables should go before the first await statment, Vue says*/
-    htmlContainerRef.value.addEventListener(
-        'touchstart',
-        (e: TouchEvent) => {
-            if (e.touches.length > 1 && !isScaledViewport()) {
-                e.preventDefault()
-            }
-        },
-        { passive: false },
-    )
+    const container = createContainer()
+    rebuildAnnotations(container.eventMediator)
+    bindInteractions()
 
-    useViewportTouchAction(htmlContainerRef)
-
-    const pinchZoomCallback = (zoomFactor: number) => {
-        updateViewPort(undefined, viewPortRef.value.lengthSeconds * zoomFactor)
-    }
-
-    useWheelForZoom(htmlContainerRef, (factor, anchorFraction) => {
-        const nextViewPort = zoomViewPortAt(
-            viewPortRef.value,
-            factor,
-            anchorFraction,
-            signalsLargestDurationSeconds,
-        )
-        updateViewPort(nextViewPort.startSeconds, nextViewPort.lengthSeconds)
-    })
-
-    usePinchForZoom(htmlContainerRef, pinchZoomCallback)
-
-    useKeysForViewPort(
-        htmlContainerRef,
-        (down: boolean) => {
-            const currentLengthSeconds = viewPortRef.value.lengthSeconds
-            const nextLengthSeconds = currentLengthSeconds * (down ? 0.9 : 1.1)
-            updateViewPort(undefined, nextLengthSeconds)
-        },
-        (left: boolean) => {
-            const currentSeconds = viewPortRef.value.startSeconds
-            const currentLength = viewPortRef.value.lengthSeconds
-            const nextSeconds = currentSeconds + ((left ? -1 : 1) * currentLength) / 10
-            updateViewPort(nextSeconds, undefined)
-        },
-    )
-
-    useViewPortDrag(
-        htmlContainerRef,
-        (nextSeconds) => updateViewPort(nextSeconds, undefined),
-        () => viewPortRef.value.startSeconds,
-        () => viewPortRef.value.lengthSeconds,
-    )
-
-    try {
-        await diContainer.init(htmlContainerRef.value)
-    } catch (error) {
-        if (error instanceof ContainerDestroyedDuringInitError) {
-            return
-        }
-        throw error
-    }
-    if (!diContainer) {
+    if (!(await initializeContainer(element))) {
         return
     }
-    updateViewPort(viewPortRef.value.startSeconds, viewPortRef.value.lengthSeconds)
-    bindPerformanceMetrics(diContainer.eventMediator)
+
+    void syncViewPort()
+    bindPerformanceMetrics(container.eventMediator)
 })
-
-function getInitialTheme() {
-    return themeManager.CurrentTheme
-}
-
-function applyTheme(theme: ThemeName) {
-    themeManager.setTheme(theme)
-    diContainer?.eventMediator.publish(new ChangeThemeCommand(theme))
-}
-
-function buildAnnotationsTree(): AnnotationNode[] {
-    const channelNodes: ChannelAnnotationNode[] =
-        props.signalSourcesManager.allSignalsBuildData.map(
-            (signal) =>
-                new ChannelAnnotationNode(
-                    channelIdPrefix + signal.label,
-                    signal.label,
-                    new ColorProperty('#ef4444'),
-                    new ShapeProperty('rectangle'),
-                    diContainer!.eventMediator,
-                ),
-        )
-
-    const channelsRoot: RootAnnotationNode = new RootAnnotationNode(
-        channelsRootId,
-        channelsGroupLabel,
-        channelNodes,
-        new ColorProperty('#334155'),
-        new ShapeProperty('rectangle'),
-    )
-    return [channelsRoot]
-}
-
-onBeforeUnmount(() => {
-    const container = diContainer
-    diContainer = null
-    if (container) {
-        void container.destroy().catch((error) => {
-            console.error('Failed to destroy plot container', error)
-        })
-    }
-})
-
-async function updateViewPort(startSeconds?: number, lengthSeconds?: number) {
-    const nextViewPort = clampViewPort(
-        {
-            startSeconds:
-                startSeconds === undefined ? viewPortRef.value.startSeconds : startSeconds,
-            lengthSeconds:
-                lengthSeconds === undefined ? viewPortRef.value.lengthSeconds : lengthSeconds,
-        },
-        signalsLargestDurationSeconds,
-    )
-    viewPortRef.value = nextViewPort
-    await diContainer?.eventMediator.publish(new ChangeViewPortCommand(nextViewPort))
-}
-
-function applyViewPort(nextViewPort: ViewPort) {
-    updateViewPort(nextViewPort.startSeconds, nextViewPort.lengthSeconds)
-}
-
-function zoomIn() {
-    applyViewPort(
-        zoomViewPortAtCentre(
-            viewPortRef.value,
-            ZOOM_IN_BUTTON_FACTOR,
-            signalsLargestDurationSeconds,
-        ),
-    )
-}
-
-function zoomOut() {
-    applyViewPort(
-        zoomViewPortAtCentre(
-            viewPortRef.value,
-            ZOOM_OUT_BUTTON_FACTOR,
-            signalsLargestDurationSeconds,
-        ),
-    )
-}
-
-function resetViewPort() {
-    updateViewPort(INITIAL_VIEW_PORT_START_SECONDS, INITIAL_VIEW_PORT_LENGTH_SECONDS)
-}
-
-async function updateViewPortFromSlider(viewPort: SliderViewPort) {
-    await updateViewPort(viewPort.currentPositionSeconds, viewPort.lengthSeconds)
-}
 
 function handleSelectionPointerDown(event: PointerEvent) {
     if (isTextSelectionTarget(event.target)) return
@@ -387,8 +136,11 @@ function handleDoubleClickSelection(event: MouseEvent) {
 </script>
 
 <template>
-    <div class="plot__container" @pointerdown="handleSelectionPointerDown"
-        @dblclick="handleDoubleClickSelection">
+    <div
+        class="plot__container"
+        @pointerdown="handleSelectionPointerDown"
+        @dblclick="handleDoubleClickSelection"
+    >
         <SettingsComponent :trees="settingsTrees" @update:choice="updateSettingChoice">
         </SettingsComponent>
         <AnnotationsComponent
