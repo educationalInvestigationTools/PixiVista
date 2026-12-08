@@ -1,10 +1,9 @@
-import { Observer } from "@/core/observer"
-import type { RenderManager } from "@/core/rendering/renderManager"
-import type { OneDimNormalizedSignal } from "@/plotComponent/application/types/oneDimNormalizedSignal"
-import type { ComponentLayerLogicApi } from "@/plotComponent/domain/plotComponentLayerApi"
-import type { PlotState } from "@/plotComponent/domain/plotState"
-import { RenderDependencies } from "@/plotComponent/domain/renderDependencies"
-
+import { Observer } from '@/core/observer'
+import type { RenderManager } from '@/core/rendering/renderManager'
+import type { OneDimNormalizedSignal } from '@/plotComponent/application/types/oneDimNormalizedSignal'
+import type { ComponentLayerLogicApi } from '@/plotComponent/domain/plotComponentLayerApi'
+import type { PlotState } from '@/plotComponent/domain/plotState'
+import { RenderDependencies } from '@/plotComponent/domain/renderDependencies'
 
 export class UpdateChannelsStateObserver extends Observer<RenderDependencies> {
     private readonly plotState: PlotState
@@ -27,10 +26,6 @@ export class UpdateChannelsStateObserver extends Observer<RenderDependencies> {
         )
         this.plotState = plotState
         this.componentApi = componentApi
-    }
-
-    async init() {
-        await super.init()
     }
 
     async update(currentObserved: RenderDependencies): Promise<void> {

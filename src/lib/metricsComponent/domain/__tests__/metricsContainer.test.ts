@@ -7,11 +7,16 @@ import { MetricsContainer } from '@/metricsComponent/domain/metricsContainer'
 const mocks = vi.hoisted(() => ({
     renderManagerInit: vi.fn(async () => {}),
     renderManagerDestroy: vi.fn(),
+    renderManagerCtor: vi.fn(),
     updateCharts: vi.fn(),
+    componentDestroy: vi.fn(),
 }))
 
 vi.mock('@/core/rendering/renderManager', () => ({
     RenderManager: class {
+        constructor(...args: unknown[]) {
+            mocks.renderManagerCtor(...args)
+        }
         init = mocks.renderManagerInit
         destroy = mocks.renderManagerDestroy
     },
@@ -19,7 +24,7 @@ vi.mock('@/core/rendering/renderManager', () => ({
 
 vi.mock('@/metricsComponent/domain/metricsComponentApi', () => ({
     MetricsComponentApi: class {
-        Component = {}
+        Component = { destroy: mocks.componentDestroy }
         updateCharts = mocks.updateCharts
     },
 }))
@@ -58,14 +63,24 @@ describe('MetricsContainer lifecycle', () => {
         const container = new MetricsContainer()
         const onDisplay = vi.fn()
         const initial = buildMetrics(1_000)
+        const element = buildElement()
 
-        await container.init(buildElement(), 1000, onDisplay, initial)
-        await vi.advanceTimersByTimeAsync(0)
+        await container.init({
+            htmlElement: element,
+            displayIntervalMs: 1000,
+            onDisplay,
+            initialMetrics: initial,
+        })
 
         expect(mocks.renderManagerInit).toHaveBeenCalledTimes(1)
         expect(mocks.updateCharts).toHaveBeenCalledTimes(1)
         expect(onDisplay).toHaveBeenCalledWith(initial)
         expect(vi.getTimerCount()).toBe(1)
+
+        const constructorArgs = mocks.renderManagerCtor.mock.calls[0]!
+        expect(constructorArgs[0]).toBe(element)
+        expect(constructorArgs[1]).toBe(container.eventMediator)
+        expect(constructorArgs[2]).toEqual({ maxFps: 2, publishMetrics: false })
 
         const next = buildMetrics(2_000)
         await container.eventMediator.publish(new AddPerformanceMetricsCommand(next))
@@ -78,17 +93,22 @@ describe('MetricsContainer lifecycle', () => {
         await container.destroy()
 
         expect(mocks.renderManagerDestroy).toHaveBeenCalledTimes(1)
+        expect(mocks.componentDestroy).toHaveBeenCalledTimes(1)
         expect(vi.getTimerCount()).toBe(0)
     })
 
     it('rejects a second init while initialized', async () => {
         const container = new MetricsContainer()
         const element = buildElement()
-        await container.init(element, 1000, vi.fn(), buildMetrics(1_000))
+        await container.init({
+            htmlElement: element,
+            displayIntervalMs: 1000,
+            initialMetrics: buildMetrics(1_000),
+        })
 
-        await expect(container.init(element, 1000, vi.fn())).rejects.toThrow(
-            /can only be called once/,
-        )
+        await expect(
+            container.init({ htmlElement: element, displayIntervalMs: 1000 }),
+        ).rejects.toThrow(/requires an idle container/)
 
         await container.destroy()
     })
@@ -98,8 +118,29 @@ describe('MetricsContainer lifecycle', () => {
         await container.destroy()
 
         expect(mocks.renderManagerDestroy).not.toHaveBeenCalled()
-        await expect(container.init(buildElement(), 1000)).rejects.toThrow(
-            /can only be called once/,
+        await expect(container.init({ htmlElement: buildElement() })).rejects.toThrow(
+            /requires an idle container/,
         )
+    })
+
+    it('displays the first live sample immediately when no initial metrics are provided', async () => {
+        const container = new MetricsContainer()
+        const onDisplay = vi.fn()
+        const element = buildElement()
+        await container.init({
+            htmlElement: element,
+            displayIntervalMs: 1000,
+            onDisplay,
+        })
+
+        expect(onDisplay).not.toHaveBeenCalled()
+        const first = buildMetrics(2_000)
+        await container.eventMediator.publish(new AddPerformanceMetricsCommand(first))
+        await vi.advanceTimersByTimeAsync(0)
+
+        expect(onDisplay).toHaveBeenCalledWith(first)
+        expect(mocks.updateCharts).toHaveBeenCalledTimes(2)
+
+        await container.destroy()
     })
 })

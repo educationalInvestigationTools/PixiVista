@@ -6,12 +6,13 @@ describe('normalizeMaxFps', () => {
         expect(normalizeMaxFps()).toBeUndefined()
     })
 
-    it('accepts zero as the no-cap value and a positive cap', () => {
-        expect(normalizeMaxFps(0)).toBe(0)
+    it('accepts a positive cap', () => {
         expect(normalizeMaxFps(2)).toBe(2)
+        expect(normalizeMaxFps(4.5)).toBe(4.5)
     })
 
-    it('rejects negative and non-finite values', () => {
+    it('rejects zero, negative, and non-finite values', () => {
+        expect(() => normalizeMaxFps(0)).toThrow(RangeError)
         expect(() => normalizeMaxFps(-1)).toThrow(RangeError)
         expect(() => normalizeMaxFps(Number.NaN)).toThrow(RangeError)
         expect(() => normalizeMaxFps(Number.POSITIVE_INFINITY)).toThrow(RangeError)

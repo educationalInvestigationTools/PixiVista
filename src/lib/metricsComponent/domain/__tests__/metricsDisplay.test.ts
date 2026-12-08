@@ -29,7 +29,9 @@ describe('normalizeMetricsDisplayIntervalMs', () => {
 
     it('throws for non-finite, non-positive, and out-of-range values', () => {
         expect(() => normalizeMetricsDisplayIntervalMs(Number.NaN)).toThrow(RangeError)
-        expect(() => normalizeMetricsDisplayIntervalMs(Number.POSITIVE_INFINITY)).toThrow(RangeError)
+        expect(() => normalizeMetricsDisplayIntervalMs(Number.POSITIVE_INFINITY)).toThrow(
+            RangeError,
+        )
         expect(() => normalizeMetricsDisplayIntervalMs(0)).toThrow(RangeError)
         expect(() => normalizeMetricsDisplayIntervalMs(-100)).toThrow(RangeError)
         expect(() => normalizeMetricsDisplayIntervalMs(1)).toThrow(RangeError)

@@ -1,8 +1,5 @@
 export type RenderManagerOptions = {
-    /**
-     * Optional ticker cap. `0` disables the cap; undefined leaves Pixi's
-     * default.
-     */
+    /** Positive ticker cap; omit to leave Pixi's default (uncapped). */
     maxFps?: number
     /**
      * Whether the renderer publishes its own performance samples. The main
@@ -16,7 +13,7 @@ export function normalizeMaxFps(maxFps?: number): number | undefined {
     if (maxFps === undefined) {
         return undefined
     }
-    if (!Number.isFinite(maxFps) || maxFps < 0) {
+    if (!Number.isFinite(maxFps) || maxFps <= 0) {
         throw new RangeError(`Invalid renderer maxFps: ${maxFps}`)
     }
     return maxFps

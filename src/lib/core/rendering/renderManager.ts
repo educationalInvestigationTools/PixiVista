@@ -1,4 +1,3 @@
-
 import { GetPerformanceMetrics } from '@/application/querys/getPerformanceMetrics'
 import {
     DestroyCommandEventLabel,
@@ -11,10 +10,20 @@ import type { PerformanceMetrics } from '@/core/types/performanceMetrics'
 import type { SizeData } from '@/core/types/sizeData'
 import { UPDATE_PRIORITY } from 'pixi.js'
 import type { EventMediator } from '@/utils/eventMediator'
-import { ChangeCanvasResolutionCommandLabel, type ChangeCanvasResolutionCommand } from '@/application/commands/changeCanvasResolutionCommand'
+import {
+    ChangeCanvasResolutionCommandLabel,
+    type ChangeCanvasResolutionCommand,
+} from '@/application/commands/changeCanvasResolutionCommand'
 import { themes } from '@/infrastructure/themes/theme'
-import { ChangeThemeCommand, ChangeThemeCommandLabel } from '@/application/commands/changeThemeCommand'
-import { elapsedMsSince, frameTimeToRefreshRateFps, nextAverageRefreshRateFps } from '@/core/rendering/metricsTiming'
+import {
+    ChangeThemeCommand,
+    ChangeThemeCommandLabel,
+} from '@/application/commands/changeThemeCommand'
+import {
+    elapsedMsSince,
+    frameTimeToRefreshRateFps,
+    nextAverageRefreshRateFps,
+} from '@/core/rendering/metricsTiming'
 import { normalizeMaxFps, type RenderManagerOptions } from '@/core/rendering/renderManagerOptions'
 
 export type { RenderManagerOptions } from '@/core/rendering/renderManagerOptions'
@@ -58,8 +67,6 @@ export class RenderManager {
                 this.pixiRenderer.setResolutionProportion(command.proportion)
             },
         )
-
-
     }
     async init(componentRenderLayer: RenderLayer<LayoutDesign>) {
         if (this.destroyed) {
@@ -71,17 +78,20 @@ export class RenderManager {
             this.pixiRenderer.destroy()
             return
         }
-        if (this.maxFps !== undefined && this.maxFps > 0) {
+        if (this.maxFps !== undefined) {
             // The ticker also lowers minFPS when maxFPS is below it, so a
             // small value such as 2 is valid.
             this.pixiRenderer.app.ticker.maxFPS = this.maxFps
         }
-        this.eventMediator.addHandler<ChangeThemeCommand>(ChangeThemeCommandLabel, async (command) => {
-            const theme = command.theme
-            const hexColor = parseInt(themes[theme].panelBg.replace('#', ''), 16)
-            this.pixiRenderer.app.renderer.background.color = hexColor
-            componentRenderLayer.markAsDirty()
-        })
+        this.eventMediator.addHandler<ChangeThemeCommand>(
+            ChangeThemeCommandLabel,
+            async (command) => {
+                const theme = command.theme
+                const hexColor = parseInt(themes[theme].panelBg.replace('#', ''), 16)
+                this.pixiRenderer.app.renderer.background.color = hexColor
+                componentRenderLayer.markAsDirty()
+            },
+        )
         const componentLayer = componentRenderLayer
         this.pixiRenderer.app.stage.addChild(componentLayer.container)
 
@@ -94,14 +104,17 @@ export class RenderManager {
         // A pending resize is therefore drawn immediately and never leaves a
         // cleared canvas for a frame.
         this.pixiRenderer.app.ticker.add(() => {
-            frameStart = performance.now()
+            if (this.publishMetrics) {
+                frameStart = performance.now()
+            }
             frameSizeData = this.sizeData
             this.pixiRenderer.applyPendingState(frameSizeData)
-            // The command handler records the timestamp; this is the first
-            // tick that applies the pending state, so the elapsed time is the
-            // input-to-submit latency published by the post-render sample.
-            // It becomes null on ticks without recent input.
-            inputToSubmitMs = elapsedMsSince(this.pendingInputTimestampMs, performance.now())
+            if (this.publishMetrics) {
+                // The command handler records the timestamp; this is the first
+                // tick that applies the pending state, so the elapsed time is
+                // the input-to-submit latency published by the post-render sample.
+                inputToSubmitMs = elapsedMsSince(this.pendingInputTimestampMs, performance.now())
+            }
             this.pendingInputTimestampMs = null
             componentLayer.requestSize(frameSizeData)
             componentLayer.Draw()

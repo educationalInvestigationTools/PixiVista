@@ -30,4 +30,8 @@ export class EventMediator {
             }
         }
     }
+
+    removeAllHandlers() {
+        this.handlers.clear()
+    }
 }

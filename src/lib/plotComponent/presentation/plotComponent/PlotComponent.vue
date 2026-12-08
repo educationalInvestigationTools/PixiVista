@@ -269,6 +269,9 @@ onMounted(async () => {
     )
 
     await diContainer.init(htmlContainerRef.value, props.signalSourcesManager, props.workerCallback)
+    if (!diContainer) {
+        return
+    }
     updateViewPort(viewPortRef.value.startSeconds, viewPortRef.value.lengthSeconds)
     bindPerformanceMetrics(diContainer.eventMediator)
 })

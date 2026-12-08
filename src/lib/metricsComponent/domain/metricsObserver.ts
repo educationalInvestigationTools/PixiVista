@@ -1,8 +1,8 @@
-import { Observer } from "@/core/observer";
-import type { MetricsComponentApi } from "@/metricsComponent/domain/metricsComponentApi";
-import { DEFAULT_METRICS_DISPLAY_INTERVAL_MS } from "@/metricsComponent/domain/metricsDisplay";
-import type { MetricsState } from "@/metricsComponent/domain/metricsState";
-import { areEqual, clone, type MetricsTimeStamp } from "@/metricsComponent/domain/metricsTimeStamp";
+import { Observer } from '@/core/observer'
+import type { MetricsComponentApi } from '@/metricsComponent/domain/metricsComponentApi'
+import { DEFAULT_METRICS_DISPLAY_INTERVAL_MS } from '@/metricsComponent/domain/metricsDisplay'
+import type { MetricsState } from '@/metricsComponent/domain/metricsState'
+import { areEqual, clone, type MetricsTimeStamp } from '@/metricsComponent/domain/metricsTimeStamp'
 
 export class MetricsObserver extends Observer<MetricsTimeStamp> {
     private readonly state: MetricsState
@@ -18,7 +18,9 @@ export class MetricsObserver extends Observer<MetricsTimeStamp> {
         super(
             areEqual,
             clone,
-            () => { return { timeStampMs: state.TimeStampMs } },
+            () => {
+                return { timeStampMs: state.TimeStampMs }
+            },
             displayIntervalMs,
         )
         this.componentApi = componentApi

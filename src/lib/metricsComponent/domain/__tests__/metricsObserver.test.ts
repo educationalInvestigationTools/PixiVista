@@ -20,9 +20,10 @@ function buildObserver(displayIntervalMs?: number) {
     const updateCharts = vi.fn()
     const onDisplayed = vi.fn()
     const componentApi = { updateCharts } as unknown as MetricsComponentApi
-    const observer = displayIntervalMs === undefined
-        ? new MetricsObserver(state, componentApi, undefined, onDisplayed)
-        : new MetricsObserver(state, componentApi, displayIntervalMs, onDisplayed)
+    const observer =
+        displayIntervalMs === undefined
+            ? new MetricsObserver(state, componentApi, undefined, onDisplayed)
+            : new MetricsObserver(state, componentApi, displayIntervalMs, onDisplayed)
     return { observer, updateCharts, onDisplayed, state }
 }
 

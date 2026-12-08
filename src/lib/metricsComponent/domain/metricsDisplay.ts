@@ -1,6 +1,7 @@
 export const DEFAULT_METRICS_DISPLAY_INTERVAL_MS = 1000
 export const MIN_METRICS_DISPLAY_INTERVAL_MS = 250
 export const MAX_METRICS_DISPLAY_INTERVAL_MS = 60_000
+// Latency floor for the canvas renderer, not a target frame rate.
 export const MIN_METRICS_CANVAS_FPS = 2
 
 export function normalizeMetricsDisplayIntervalMs(value?: number): number {

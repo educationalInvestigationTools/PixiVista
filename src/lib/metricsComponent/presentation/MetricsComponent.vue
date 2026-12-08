@@ -20,10 +20,11 @@ const htmlContainerRef = ref<HTMLDivElement | null>(null)
 let metricsContainer: MetricsContainer | null = null
 let disposed = false
 
+const initError = ref('')
 const displayedMetrics = shallowRef<PerformanceMetrics | undefined>(undefined)
 
-function displayMetrics(metrics: PerformanceMetrics | undefined) {
-    if (disposed || metrics === undefined) {
+function displayMetrics(metrics: PerformanceMetrics) {
+    if (disposed) {
         return
     }
     displayedMetrics.value = metrics
@@ -38,11 +39,17 @@ function formatSizeInfo(metrics: PerformanceMetrics) {
 }
 
 const metricsReadout = computed(() => {
+    if (initError.value !== '') {
+        return initError.value
+    }
     const metrics = displayedMetrics.value
     return metrics === undefined ? 'Waiting for metrics...' : formatMetricsReadout(metrics)
 })
 
 const sizeInfo = computed(() => {
+    if (initError.value !== '') {
+        return ''
+    }
     const metrics = displayedMetrics.value
     return metrics === undefined ? '' : formatSizeInfo(metrics)
 })
@@ -59,19 +66,21 @@ onMounted(async () => {
         return
     }
 
-    const displayIntervalMs = props.displayIntervalMs
     const container = new MetricsContainer()
     try {
-        await container.init(
-            htmlContainerRef.value,
-            displayIntervalMs,
-            displayMetrics,
-            props.metrics,
-        )
+        await container.init({
+            htmlElement: htmlContainerRef.value,
+            displayIntervalMs: props.displayIntervalMs,
+            onDisplay: displayMetrics,
+            initialMetrics: props.metrics,
+        })
     } catch (error) {
-        console.error('Failed to initialize metrics panel', error)
+        if (error instanceof RangeError) {
+            initError.value = 'Invalid metrics display interval'
+            return
+        }
         await container.destroy()
-        return
+        throw error
     }
 
     if (disposed) {

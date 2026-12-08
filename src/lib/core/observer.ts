@@ -1,8 +1,10 @@
 export abstract class Observer<T> {
     private lastObservedValue: T | null = null
     private timeoutId: ReturnType<typeof setTimeout> | null = null
+    private serial: Promise<void> = Promise.resolve()
     private generation = 0
     private disposed = false
+    private destroyed = false
     protected readonly refreshIntervalMs: number
     private readonly areEqual: (arg0: T, arg1: T) => boolean
     private readonly clone: (arg0: T) => T
@@ -24,24 +26,23 @@ export abstract class Observer<T> {
     }
 
     async init() {
+        if (this.destroyed) {
+            throw new Error('Observer cannot be initialized after destroy')
+        }
         this.stop()
         this.lastObservedValue = null
         this.disposed = false
         this.generation += 1
         const generation = this.generation
-        void this.runTick(generation).finally(() => this.scheduleNext(generation))
+        await this.enqueueTick(generation)
+        this.scheduleNext(generation)
     }
 
-    /**
-     * Runs an update immediately without waiting for the next scheduled tick.
-     * Used for the first metrics sample so the panel does not stay empty for a
-     * full display interval.
-     */
     async refreshNow(): Promise<void> {
         if (this.disposed) {
             return
         }
-        await this.runTick(this.generation, true)
+        await this.enqueueTick(this.generation, true)
     }
 
     protected get isDisposed(): boolean {
@@ -54,8 +55,14 @@ export abstract class Observer<T> {
         }
         this.timeoutId = setTimeout(() => {
             this.timeoutId = null
-            void this.runTick(generation).finally(() => this.scheduleNext(generation))
+            void this.enqueueTick(generation).finally(() => this.scheduleNext(generation))
         }, this.refreshIntervalMs)
+    }
+
+    private enqueueTick(generation: number, force = false): Promise<void> {
+        const tick = this.serial.then(() => this.runTick(generation, force))
+        this.serial = tick.catch(() => {})
+        return tick
     }
 
     private async runTick(generation: number, force = false) {
@@ -82,7 +89,8 @@ export abstract class Observer<T> {
     }
 
     protected handleError(error: unknown) {
-        console.error('Observer update failed', error)
+        this.stop()
+        console.error('Observer update failed; observation stopped', error)
     }
 
     protected stop() {
@@ -98,6 +106,10 @@ export abstract class Observer<T> {
     protected async onDestroy(): Promise<void> {}
 
     async destroy(): Promise<void> {
+        if (this.destroyed) {
+            return
+        }
+        this.destroyed = true
         this.stop()
         await this.onDestroy()
     }
