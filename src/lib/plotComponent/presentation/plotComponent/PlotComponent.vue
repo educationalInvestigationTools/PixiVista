@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { DestroyCommand } from '@/application/commands/destroyCommand'
 import { usePerformanceMetricsBridge } from '@/metricsComponent/presentation/utils/usePerformanceMetricsBridge'
 import { ChangeViewPortCommand } from '@/plotComponent/application/commands/changeViewPortCommand'
 import type { SignalSourceManager } from '@/plotComponent/application/interfaces/signalSource'
 import type { ViewPort } from '@/plotComponent/application/types/viewPort'
-import { PlotComponentContainer } from '@/plotComponent/domain/plotComponentContainer'
+import { PlotComponentContainer } from '@/plotComponent/container/plotComponentContainer'
 import { useKeysForViewPort } from '@/plotComponent/presentation/plotComponent/utils/useKeysForViewPort'
 import { usePinchForZoom } from '@/plotComponent/presentation/plotComponent/utils/usePinchForZoom'
 import { useWheelForZoom } from '@/plotComponent/presentation/plotComponent/utils/useWheelForZoom'
@@ -216,7 +215,10 @@ onMounted(async () => {
     }
     applyTheme(themeMode.value)
 
-    diContainer = new PlotComponentContainer()
+    diContainer = new PlotComponentContainer(
+        props.signalSourcesManager,
+        props.workerCallback,
+    )
     annotationsTree.value = buildAnnotationsTree()
     /*composables should go before the first await statment, Vue says*/
     htmlContainerRef.value.addEventListener(
@@ -269,7 +271,7 @@ onMounted(async () => {
         () => viewPortRef.value.lengthSeconds,
     )
 
-    await diContainer.init(htmlContainerRef.value, props.signalSourcesManager, props.workerCallback)
+    await diContainer.init(htmlContainerRef.value)
     updateViewPort(viewPortRef.value.startSeconds, viewPortRef.value.lengthSeconds)
     bindPerformanceMetrics(diContainer.eventMediator)
 })
@@ -307,7 +309,7 @@ function buildAnnotationsTree(): AnnotationNode[] {
 }
 
 onBeforeUnmount(async () => {
-    await diContainer?.eventMediator.publish(new DestroyCommand())
+    await diContainer?.destroy()
 })
 
 async function updateViewPort(startSeconds?: number, lengthSeconds?: number) {

@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 
-import { DestroyCommand } from '@/application/commands/destroyCommand';
 import { usePerformanceMetricsBridge } from '@/metricsComponent/presentation/utils/usePerformanceMetricsBridge';
 import MetricsComponent from '@/metricsComponent/presentation/MetricsComponent.vue';
-import { LineLabelsContainer } from '@/debugComponents/lineLabelsLayer/domain/lineLabelsContainer';
+import { LineLabelsContainer } from '@/debugComponents/lineLabelsLayer/container/lineLabelsContainer';
 
 const htmlContainerRef = ref<HTMLDivElement | null>(null)
 
@@ -27,7 +26,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(async () => {
-    await lineLabelContainer?.eventMediator.publish(new DestroyCommand())
+    await lineLabelContainer?.destroy()
 })
 
 </script>

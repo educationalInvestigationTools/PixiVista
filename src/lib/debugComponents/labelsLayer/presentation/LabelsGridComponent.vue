@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { DestroyCommand } from '@/application/commands/destroyCommand'
 import type { Point2D } from '@/core/types/point2D'
 import { ChangeAllCellsTextCommand } from '@/debugComponents/labelsLayer/application/commands/changeAllCellsTextCommand'
 import { ChangeCellTextCommand } from '@/debugComponents/labelsLayer/application/commands/changeCellTextCommand'
-import { LabelsContainer } from '@/debugComponents/labelsLayer/domain/labelsContainer'
+import { LabelsContainer } from '@/debugComponents/labelsLayer/container/labelsContainer'
 import { generateRandomString } from '@/debugComponents/labelsLayer/utils/utils'
 import { usePerformanceMetricsBridge } from '@/metricsComponent/presentation/utils/usePerformanceMetricsBridge'
 import { ref, onMounted, onBeforeUnmount } from 'vue'
@@ -73,7 +72,7 @@ onBeforeUnmount(() => {
 })
 
 onBeforeUnmount(async () => {
-    await labelsContainer?.eventMediator.publish(new DestroyCommand())
+    await labelsContainer?.destroy()
 })
 
 

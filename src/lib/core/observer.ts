@@ -1,4 +1,9 @@
-export abstract class Observer<T> {
+export interface ObserverLifecycle {
+    init(): Promise<void>
+    destroy(): Promise<void>
+}
+
+export abstract class Observer<T> implements ObserverLifecycle {
     private lastObservedValue: T | null = null
     protected readonly debouncedRefreshRate
     private readonly areEqual: (arg0: T, arg1: T) => boolean

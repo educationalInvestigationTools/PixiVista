@@ -15,6 +15,8 @@ export class DataManagerNaive implements DataManager {
         }
     }
 
+    dispose(): void {}
+
     async fetchData(
         labels: string[],
         viewPort: ViewPort,

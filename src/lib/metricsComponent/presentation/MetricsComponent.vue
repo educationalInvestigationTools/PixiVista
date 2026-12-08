@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { ChangeThemeCommand } from '@/application/commands/changeThemeCommand';
-import { DestroyCommand } from '@/application/commands/destroyCommand';
 import type { PerformanceMetrics } from '@/core/types/performanceMetrics';
 import { AddPerformanceMetricsCommand } from '@/metricsComponent/application/commands/addPerformanceMetricsCommand';
-import { MetricsContainer } from '@/metricsComponent/domain/metricsContainer';
+import { MetricsContainer } from '@/metricsComponent/container/metricsContainer';
 import { ref, onMounted, watch, onBeforeUnmount } from 'vue';
 
 
@@ -59,7 +58,7 @@ onBeforeUnmount(async () => {
     if (!metricsContainer) {
         return
     }
-    await metricsContainer.eventMediator.publish(new DestroyCommand())
+    await metricsContainer.destroy()
     metricsContainer = null
 })
 </script>

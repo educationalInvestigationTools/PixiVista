@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue';
-import { DestroyCommand } from '@/application/commands/destroyCommand';
 import { usePerformanceMetricsBridge } from '@/metricsComponent/presentation/utils/usePerformanceMetricsBridge';
 import MetricsComponent from '@/metricsComponent/presentation/MetricsComponent.vue';
-import { GridContainer } from '@/debugComponents/gridLayer/domain/gridContainer';
+import { GridContainer } from '@/debugComponents/gridLayer/container/gridContainer';
 
 const htmlContainerRef = ref<HTMLDivElement | null>(null)
 
@@ -26,7 +25,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(async () => {
-    await gridContainer?.eventMediator.publish(new DestroyCommand())
+    await gridContainer?.destroy()
 })
 
 </script>
