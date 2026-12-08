@@ -361,6 +361,32 @@ describe('MetricsChartLayer legend values', () => {
             '58.2',
         ])
     })
+
+    it('keeps the legend readout while lines follow a throttled fast tick', () => {
+        const { layer, legendLayer, lineMonitorLayer } = buildChart()
+        layer.updateChartSeries(buildFpsPoints())
+
+        const series = capturedSeries(lineMonitorLayer, () => {
+            layer.updateChartSeries(
+                buildFpsPoints({
+                    series: [
+                        {
+                            id: MetricsSeriesIds.refreshRate,
+                            currentValue: 59.8,
+                            points: [{ x: 0, y: 59.8 }],
+                        },
+                    ],
+                }),
+                false,
+            )
+        })
+
+        expect(legendLayer.layoutDesign.Items.map((item) => item.valueText)).toEqual([
+            '60.0',
+            '30.0',
+        ])
+        expect(series[0]!.points).toEqual([{ x: 0, y: 59.8 / 60 }])
+    })
 })
 
 describe('MetricsChartLayer legend fallback on resize', () => {

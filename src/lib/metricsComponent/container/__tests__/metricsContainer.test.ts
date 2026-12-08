@@ -4,7 +4,10 @@ import { DestroyCommandEventLabel } from '@/application/commands/destroyCommand'
 import type { PerformanceMetrics } from '@/core/types/performanceMetrics'
 import { AddPerformanceMetricsCommand } from '@/metricsComponent/application/commands/addPerformanceMetricsCommand'
 import { MetricsContainer } from '@/metricsComponent/container/metricsContainer'
-import { MetricsDisplayIntervalError } from '@/metricsComponent/domain/metricsDisplay'
+import {
+    MetricsChartIntervalError,
+    MetricsDisplayIntervalError,
+} from '@/metricsComponent/domain/metricsDisplay'
 import type { EventMediator } from '@/utils/eventMediator'
 
 const mocks = vi.hoisted(() => ({
@@ -92,14 +95,24 @@ describe('MetricsContainer lifecycle', () => {
         const constructorArgs = mocks.renderManagerCtor.mock.calls[0]!
         expect(constructorArgs[0]).toBe(element)
         expect(constructorArgs[1]).toBe(container.eventMediator)
-        expect(constructorArgs[2]).toEqual({ maxFps: 2, publishMetrics: false })
+        expect(constructorArgs[2]).toEqual({ maxFps: 31, publishMetrics: false })
 
         const next = buildMetrics(2_000)
         await container.eventMediator.publish(new AddPerformanceMetricsCommand(next))
-        await vi.advanceTimersByTimeAsync(1000)
+        await vi.advanceTimersByTimeAsync(33)
 
+        // The chart follows the sample immediately, but the numeric readout
+        // is still inside its one-second throttle window.
         expect(mocks.updateCharts).toHaveBeenCalledTimes(2)
-        expect(onDisplay).toHaveBeenLastCalledWith(next)
+        expect(onDisplay).toHaveBeenLastCalledWith(initial)
+
+        await vi.advanceTimersByTimeAsync(957)
+        const later = buildMetrics(3_000)
+        await container.eventMediator.publish(new AddPerformanceMetricsCommand(later))
+        await vi.advanceTimersByTimeAsync(33)
+
+        expect(mocks.updateCharts).toHaveBeenCalledTimes(3)
+        expect(onDisplay).toHaveBeenLastCalledWith(later)
 
         await container.destroy()
         await container.destroy()
@@ -145,6 +158,16 @@ describe('MetricsContainer lifecycle', () => {
                     displayIntervalMs: 10,
                 }),
         ).toThrow(MetricsDisplayIntervalError)
+        expect(mocks.renderManagerCtor).not.toHaveBeenCalled()
+    })
+
+    it('rejects an invalid chart interval before creating a renderer', () => {
+        expect(
+            () =>
+                new MetricsContainer({
+                    chartIntervalMs: 10,
+                }),
+        ).toThrow(MetricsChartIntervalError)
         expect(mocks.renderManagerCtor).not.toHaveBeenCalled()
     })
 })

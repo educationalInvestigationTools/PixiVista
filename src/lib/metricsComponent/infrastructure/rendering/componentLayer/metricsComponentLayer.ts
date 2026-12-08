@@ -26,9 +26,9 @@ export class MetricsComponentLayer extends RenderLayer<MetricsComponentLayout> {
         return [this.fpsChartLayer, this.timeChartLayer]
     }
 
-    updateCharts(state: MetricsChartsState): void {
-        this.fpsChartLayer.updateChartSeries(state.fps)
-        this.timeChartLayer.updateChartSeries(state.time)
+    updateCharts(state: MetricsChartsState, updateReadout = true): void {
+        this.fpsChartLayer.updateChartSeries(state.fps, updateReadout)
+        this.timeChartLayer.updateChartSeries(state.time, updateReadout)
     }
 
     protected _draw(): void {

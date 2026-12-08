@@ -14,6 +14,7 @@ import {
 import { MetricsComponentApi } from '@/metricsComponent/domain/metricsComponentApi'
 import {
     metricsCanvasMaxFps,
+    normalizeMetricsChartIntervalMs,
     normalizeMetricsDisplayIntervalMs,
 } from '@/metricsComponent/domain/metricsDisplay'
 import { MetricsObserver } from '@/metricsComponent/domain/metricsObserver'
@@ -22,12 +23,22 @@ import { MetricsState, type MetricsSample } from '@/metricsComponent/domain/metr
 const WINDOW_MS = 1000 * 60
 
 export type MetricsContainerOptions = {
+    /**
+     * Cadence for the rolling chart lines. Lower values scroll more smoothly,
+     * at the cost of more repaints.
+     */
+    chartIntervalMs?: number
+    /**
+     * Cadence for the header readout and legend numbers. Slower values are
+     * easier to read.
+     */
     displayIntervalMs?: number
     onDisplay?: (metrics: PerformanceMetrics) => void
     initialMetrics?: PerformanceMetrics
 }
 
 export class MetricsContainer extends ComponentContainer<MetricsComponentApi> {
+    private readonly chartIntervalMs: number
     private readonly displayIntervalMs: number
     private readonly onDisplay?: (metrics: PerformanceMetrics) => void
     private readonly initialMetrics?: PerformanceMetrics
@@ -36,6 +47,7 @@ export class MetricsContainer extends ComponentContainer<MetricsComponentApi> {
 
     constructor(options: MetricsContainerOptions = {}) {
         super()
+        this.chartIntervalMs = normalizeMetricsChartIntervalMs(options.chartIntervalMs)
         this.displayIntervalMs = normalizeMetricsDisplayIntervalMs(options.displayIntervalMs)
         this.onDisplay = options.onDisplay
         this.initialMetrics = options.initialMetrics
@@ -51,7 +63,7 @@ export class MetricsContainer extends ComponentContainer<MetricsComponentApi> {
 
     protected createRenderManager(htmlElement: HTMLElement): RenderManager {
         return new RenderManager(htmlElement, this.eventMediator, {
-            maxFps: metricsCanvasMaxFps(this.displayIntervalMs),
+            maxFps: metricsCanvasMaxFps(this.chartIntervalMs),
             publishMetrics: false,
         })
     }
@@ -67,6 +79,7 @@ export class MetricsContainer extends ComponentContainer<MetricsComponentApi> {
         const observer = new MetricsObserver(
             state,
             componentApi,
+            this.chartIntervalMs,
             this.displayIntervalMs,
             () => this.displayLatest(),
         )

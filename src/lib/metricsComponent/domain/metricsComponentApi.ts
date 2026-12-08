@@ -66,8 +66,8 @@ export class MetricsComponentApi extends RenderLayerDomainApi<MetricsComponentLa
         super(component, eventMediator)
     }
 
-    updateCharts(state: MetricsChartsState): void {
-        this.component.updateCharts(state)
+    updateCharts(state: MetricsChartsState, updateReadout = true): void {
+        this.component.updateCharts(state, updateReadout)
     }
 
     registerEvents(): void {}

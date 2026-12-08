@@ -1,16 +1,26 @@
 <script setup lang="ts">
-import { ChangeThemeCommand } from '@/application/commands/changeThemeCommand';
-import { ContainerDestroyedDuringInitError } from '@/core/componentContainer';
-import type { PerformanceMetrics } from '@/core/types/performanceMetrics';
-import { AddPerformanceMetricsCommand } from '@/metricsComponent/application/commands/addPerformanceMetricsCommand';
-import { MetricsContainer } from '@/metricsComponent/container/metricsContainer';
-import { MetricsDisplayIntervalError } from '@/metricsComponent/domain/metricsDisplay';
-import { computed, onMounted, watch, onBeforeUnmount, ref, shallowRef } from 'vue';
+import { ChangeThemeCommand } from '@/application/commands/changeThemeCommand'
+import { ContainerDestroyedDuringInitError } from '@/core/componentContainer'
+import type { PerformanceMetrics } from '@/core/types/performanceMetrics'
+import { AddPerformanceMetricsCommand } from '@/metricsComponent/application/commands/addPerformanceMetricsCommand'
+import { MetricsContainer } from '@/metricsComponent/container/metricsContainer'
+import {
+    MetricsChartIntervalError,
+    MetricsDisplayIntervalError,
+} from '@/metricsComponent/domain/metricsDisplay'
+import { computed, onMounted, watch, onBeforeUnmount, ref, shallowRef } from 'vue'
 
 const props = defineProps<{
     metrics?: PerformanceMetrics
     /**
-     * Cadence for the header and charts. Data keeps being sampled every frame.
+     * Cadence for the rolling chart lines. Lower values make the window
+     * scroll more smoothly. Data keeps being sampled every frame.
+     * Applied when the panel mounts; later changes are ignored.
+     */
+    chartIntervalMs?: number
+    /**
+     * Cadence for the header readout and legend numbers. Raise it when the
+     * values change too fast to read. Data keeps being sampled every frame.
      * Applied when the panel mounts; later changes are ignored.
      */
     displayIntervalMs?: number
@@ -69,6 +79,7 @@ onMounted(async () => {
     let container: MetricsContainer | null = null
     try {
         container = new MetricsContainer({
+            chartIntervalMs: props.chartIntervalMs,
             displayIntervalMs: props.displayIntervalMs,
             onDisplay: displayMetrics,
             initialMetrics: props.metrics,
@@ -77,8 +88,11 @@ onMounted(async () => {
         await container.init(htmlContainerRef.value)
     } catch (error) {
         metricsContainer = null
-        if (error instanceof MetricsDisplayIntervalError) {
-            initError.value = 'Invalid metrics display interval'
+        if (
+            error instanceof MetricsChartIntervalError ||
+            error instanceof MetricsDisplayIntervalError
+        ) {
+            initError.value = 'Invalid metrics interval'
             return
         }
         if (error instanceof ContainerDestroyedDuringInitError) {

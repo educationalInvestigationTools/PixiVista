@@ -61,9 +61,16 @@ export class MetricsChartLayer extends RenderLayer<MetricsChartLayout> {
         return [this.gridLayer, this.lineMonitorLayer, this.legendLayer]
     }
 
-    updateChartSeries(points: MetricsChartPoints) {
+    /**
+     * `updateReadout` gates the legend numbers only. The lines, endpoint and
+     * axis keep following every chart tick so the rolling window scrolls
+     * smoothly, while the numeric readout refreshes at a readable cadence.
+     */
+    updateChartSeries(points: MetricsChartPoints, updateReadout = true) {
         this.chartPoints = points
-        this.updateLegendValues()
+        if (updateReadout) {
+            this.updateLegendValues()
+        }
         this.updateLineMonitorSeries()
         this.updateGridLabels()
         this._needsRendering = true

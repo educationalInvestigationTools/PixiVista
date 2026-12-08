@@ -73,7 +73,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <MetricsComponent :metrics="metrics" :display-interval-ms="1000" />
+    <MetricsComponent
+        :metrics="metrics"
+        :chart-interval-ms="33"
+        :display-interval-ms="1000"
+    />
 </template>
 
 <style scoped></style>
