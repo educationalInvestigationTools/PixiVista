@@ -20,7 +20,6 @@ import {
     ChangeThemeCommandLabel,
 } from '@/application/commands/changeThemeCommand'
 import {
-    elapsedMsSince,
     frameTimeToRefreshRateFps,
     nextAverageRefreshRateFps,
 } from '@/core/rendering/metricsTiming'
@@ -35,9 +34,6 @@ export class RenderManager {
     private readonly publishMetrics: boolean
     private destroyed = false
     private pixiInitialized = false
-    // Timestamp recorded by the resolution command handler. It is consumed by
-    // the next pre-render tick to measure input-to-submit latency.
-    private pendingInputTimestampMs: number | null = null
 
     constructor(
         htmlElement: HTMLElement,
@@ -58,11 +54,6 @@ export class RenderManager {
         this.eventMediator.addHandler<ChangeCanvasResolutionCommand>(
             ChangeCanvasResolutionCommandLabel,
             async (command) => {
-                // Only resolution changes are instrumented: theme changes are
-                // not measured in this version. Commands that arrive before
-                // the next tick coalesce to the latest timestamp, matching the
-                // coalesced pending resolution.
-                this.pendingInputTimestampMs = performance.now()
                 // O(1): the tick applies the pending resolution before drawing.
                 this.pixiRenderer.setResolutionProportion(command.proportion)
             },
@@ -98,7 +89,6 @@ export class RenderManager {
         let frameStart = 0
         let frameSizeData: SizeData | null = null
         let averageRefreshRateFps: number | null = null
-        let inputToSubmitMs: number | null = null
 
         // Pre-render at NORMAL priority, before Pixi's LOW-priority render.
         // A pending resize is therefore drawn immediately and never leaves a
@@ -109,13 +99,6 @@ export class RenderManager {
             }
             frameSizeData = this.sizeData
             this.pixiRenderer.applyPendingState(frameSizeData)
-            if (this.publishMetrics) {
-                // The command handler records the timestamp; this is the first
-                // tick that applies the pending state, so the elapsed time is
-                // the input-to-submit latency published by the post-render sample.
-                inputToSubmitMs = elapsedMsSince(this.pendingInputTimestampMs, performance.now())
-            }
-            this.pendingInputTimestampMs = null
             componentLayer.requestSize(frameSizeData)
             componentLayer.Draw()
         })
@@ -140,7 +123,6 @@ export class RenderManager {
                         averageRefreshRateFps: averageRefreshRateFps ?? 0,
                         frameTimeMs,
                         cpuRenderTimeMs: performance.now() - frameStart,
-                        inputToSubmitMs,
                         sizeData: {
                             width: frameSizeData.width,
                             height: frameSizeData.height,

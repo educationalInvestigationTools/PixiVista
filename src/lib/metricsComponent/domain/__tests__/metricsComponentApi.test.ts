@@ -58,11 +58,6 @@ function buildChartsState() {
                     currentValue: 0.6,
                     points: [{ x: 0, y: 0.6 }],
                 },
-                {
-                    id: MetricsSeriesIds.inputToSubmit,
-                    currentValue: null,
-                    points: [null],
-                },
             ],
         },
     }
@@ -81,20 +76,15 @@ describe('MetricsComponentApi chart definitions', () => {
         ])
     })
 
-    it('defines the time plot with frame, CPU and input series', () => {
+    it('defines the time plot with frame and CPU series', () => {
         const api = buildApi()
         const [, timeLegend] = legendLayers(api)
 
         expect(timeLegend!.layoutDesign.Title).toBe('Time (ms)')
-        expect(timeLegend!.layoutDesign.Items.map((item) => item.label)).toEqual([
-            'Frame',
-            'CPU',
-            'Input',
-        ])
+        expect(timeLegend!.layoutDesign.Items.map((item) => item.label)).toEqual(['Frame', 'CPU'])
         expect(timeLegend!.layoutDesign.Items.map((item) => item.color)).toEqual([
             '#f59e0b',
             '#a78bfa',
-            '#f472b6',
         ])
     })
 })
@@ -128,7 +118,7 @@ describe('MetricsComponentApi multi-series updates', () => {
             lineWidth: 2.4,
         })
 
-        expect(timeSeries).toHaveLength(3)
+        expect(timeSeries).toHaveLength(2)
         expect(timeSeries[0]).toMatchObject({
             id: MetricsSeriesIds.frameTime,
             color: '#f59e0b',
@@ -139,19 +129,5 @@ describe('MetricsComponentApi multi-series updates', () => {
             color: '#a78bfa',
             lineWidth: 2,
         })
-        expect(timeSeries[2]).toMatchObject({
-            id: MetricsSeriesIds.inputToSubmit,
-            color: '#f472b6',
-            lineWidth: 2,
-        })
-    })
-
-    it('shows an em dash for the null input latency value', () => {
-        const api = buildApi()
-        const [, timeLegend] = legendLayers(api)
-
-        api.updateCharts(buildChartsState())
-
-        expect(timeLegend!.layoutDesign.Items[2]!.valueText).toBe('—')
     })
 })

@@ -10,7 +10,6 @@ function buildSample(timestampMs: number): MetricsSample {
         averageRefreshRateFps: 60,
         frameTimeMs: 16.67,
         cpuRenderTimeMs: 0.5,
-        inputToSubmitMs: null,
     }
 }
 

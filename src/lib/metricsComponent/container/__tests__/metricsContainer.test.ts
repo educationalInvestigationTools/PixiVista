@@ -51,7 +51,6 @@ function buildMetrics(observedAtMs: number): PerformanceMetrics {
         averageRefreshRateFps: 60,
         frameTimeMs: 16.67,
         cpuRenderTimeMs: 0.5,
-        inputToSubmitMs: null,
         sizeData: { width: 800, height: 400 },
         resolution: 2,
         observedAt: new Date(observedAtMs),

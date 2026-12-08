@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
     DEFAULT_REFRESH_RATE_EMA_ALPHA,
-    elapsedMsSince,
     frameTimeToRefreshRateFps,
     nextAverageRefreshRateFps,
 } from '@/core/rendering/metricsTiming'
@@ -48,19 +47,5 @@ describe('nextAverageRefreshRateFps', () => {
 
     it('re-seeds from a corrupted average', () => {
         expect(nextAverageRefreshRateFps(Number.NaN, 60)).toBe(60)
-    })
-})
-
-describe('elapsedMsSince', () => {
-    it('returns null when no timestamp is pending', () => {
-        expect(elapsedMsSince(null, 1000)).toBeNull()
-    })
-
-    it('returns the elapsed milliseconds', () => {
-        expect(elapsedMsSince(1000, 1008.5)).toBe(8.5)
-    })
-
-    it('clamps a clock read before the timestamp to zero', () => {
-        expect(elapsedMsSince(1000, 995)).toBe(0)
     })
 })

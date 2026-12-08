@@ -51,12 +51,6 @@ function buildLayer(): MetricsComponentLayer {
                 color: '#a78bfa',
                 lineWidth: 2,
             },
-            {
-                id: MetricsSeriesIds.inputToSubmit,
-                label: 'Input',
-                color: '#f472b6',
-                lineWidth: 2,
-            },
         ]),
     )
 }
@@ -112,11 +106,6 @@ describe('MetricsComponentLayer update paths', () => {
                         currentValue: 0.6,
                         points: [{ x: 1, y: 0.6 }],
                     },
-                    {
-                        id: MetricsSeriesIds.inputToSubmit,
-                        currentValue: null,
-                        points: [null, { x: 1, y: 4 }],
-                    },
                 ],
             },
         })
@@ -137,10 +126,8 @@ describe('MetricsComponentLayer update paths', () => {
         expect(timeSeries.map((series) => series.id)).toEqual([
             MetricsSeriesIds.frameTime,
             MetricsSeriesIds.cpuRenderTime,
-            MetricsSeriesIds.inputToSubmit,
         ])
         expect(timeSeries[0]!.points).toEqual([{ x: 1, y: 16.9 / 20 }])
         expect(timeSeries[1]!.points).toEqual([{ x: 1, y: 0.6 / 20 }])
-        expect(timeSeries[2]!.points).toEqual([null, { x: 1, y: 4 / 20 }])
     })
 })

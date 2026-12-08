@@ -32,15 +32,3 @@ export function nextAverageRefreshRateFps(
     }
     return currentAverageFps + alpha * (refreshRateFps - currentAverageFps)
 }
-
-/**
- * Milliseconds elapsed since a recorded input timestamp, or null when no
- * timestamp is pending. Clamped at 0 so a clock read that lands before the
- * recorded timestamp never publishes a negative latency.
- */
-export function elapsedMsSince(startMs: number | null, endMs: number): number | null {
-    if (startMs === null) {
-        return null
-    }
-    return Math.max(0, endMs - startMs)
-}

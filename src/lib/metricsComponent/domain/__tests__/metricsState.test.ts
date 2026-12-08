@@ -18,7 +18,6 @@ function sample(overrides: Partial<MetricsSample> & { timestampMs: number }): Me
         averageRefreshRateFps: 60,
         frameTimeMs: 16.7,
         cpuRenderTimeMs: 0.3,
-        inputToSubmitMs: 4,
         ...overrides,
     }
 }
@@ -29,10 +28,6 @@ function seriesById(chart: MetricsChartPoints, id: string): MetricsSeriesPoints 
         throw new Error(`Missing series ${id}`)
     }
     return series
-}
-
-function yValues(series: MetricsSeriesPoints) {
-    return series.points.map((point) => (point === null ? null : point.y))
 }
 
 describe('MetricsState multi-series charts', () => {
@@ -48,7 +43,6 @@ describe('MetricsState multi-series charts', () => {
         expect(charts.time.series.map((series) => series.id)).toEqual([
             MetricsSeriesIds.frameTime,
             MetricsSeriesIds.cpuRenderTime,
-            MetricsSeriesIds.inputToSubmit,
         ])
         for (const series of [...charts.fps.series, ...charts.time.series]) {
             expect(series.points).toEqual([])
@@ -102,7 +96,6 @@ describe('MetricsState multi-series charts', () => {
                 averageRefreshRateFps: 70,
                 frameTimeMs: 10,
                 cpuRenderTimeMs: 30,
-                inputToSubmitMs: 5,
             }),
         )
 
@@ -123,7 +116,6 @@ describe('MetricsState multi-series charts', () => {
                 averageRefreshRateFps: 0,
                 frameTimeMs: 0,
                 cpuRenderTimeMs: 0,
-                inputToSubmitMs: 0,
             }),
         )
 
@@ -131,43 +123,6 @@ describe('MetricsState multi-series charts', () => {
 
         expect(charts.fps.maxValue).toBe(1)
         expect(charts.time.maxValue).toBe(1)
-    })
-
-    it('maps null input-to-submit samples to gaps in the input series only', () => {
-        const state = new MetricsState(WINDOW_MS)
-        state.pushSample(
-            sample({
-                timestampMs: 900,
-                inputToSubmitMs: 8,
-            }),
-        )
-        state.pushSample(
-            sample({
-                timestampMs: 1000,
-                inputToSubmitMs: null,
-            }),
-        )
-
-        const time = state.CurrentChartsState.time
-
-        expect(yValues(seriesById(time, MetricsSeriesIds.inputToSubmit))).toEqual([8, null])
-        expect(seriesById(time, MetricsSeriesIds.inputToSubmit).currentValue).toBeNull()
-        expect(yValues(seriesById(time, MetricsSeriesIds.frameTime))).toEqual([16.7, 16.7])
-        expect(yValues(seriesById(time, MetricsSeriesIds.cpuRenderTime))).toEqual([0.3, 0.3])
-    })
-
-    it('recovers the input series after a gap', () => {
-        const state = new MetricsState(WINDOW_MS)
-        state.pushSample(sample({ timestampMs: 900, inputToSubmitMs: null }))
-        state.pushSample(sample({ timestampMs: 1000, inputToSubmitMs: 6 }))
-
-        const inputSeries = seriesById(
-            state.CurrentChartsState.time,
-            MetricsSeriesIds.inputToSubmit,
-        )
-
-        expect(yValues(inputSeries)).toEqual([null, 6])
-        expect(inputSeries.currentValue).toBe(6)
     })
 
     it('reports the latest value of every series as the current value', () => {
@@ -180,7 +135,6 @@ describe('MetricsState multi-series charts', () => {
                 averageRefreshRateFps: 59.5,
                 frameTimeMs: 16.4,
                 cpuRenderTimeMs: 0.7,
-                inputToSubmitMs: 3,
             }),
         )
 
@@ -190,7 +144,6 @@ describe('MetricsState multi-series charts', () => {
         expect(seriesById(charts.fps, MetricsSeriesIds.averageRefreshRate).currentValue).toBe(59.5)
         expect(seriesById(charts.time, MetricsSeriesIds.frameTime).currentValue).toBe(16.4)
         expect(seriesById(charts.time, MetricsSeriesIds.cpuRenderTime).currentValue).toBe(0.7)
-        expect(seriesById(charts.time, MetricsSeriesIds.inputToSubmit).currentValue).toBe(3)
     })
 
     it('drops samples outside the rolling window', () => {

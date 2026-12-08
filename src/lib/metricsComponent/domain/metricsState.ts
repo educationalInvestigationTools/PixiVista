@@ -12,7 +12,6 @@ export type MetricsSample = {
     averageRefreshRateFps: number
     frameTimeMs: number
     cpuRenderTimeMs: number
-    inputToSubmitMs: number | null
 }
 
 type SeriesDefinition = {
@@ -39,10 +38,6 @@ const timeSeriesDefinitions: readonly SeriesDefinition[] = [
     {
         id: MetricsSeriesIds.cpuRenderTime,
         getValue: (sample) => sample.cpuRenderTimeMs,
-    },
-    {
-        id: MetricsSeriesIds.inputToSubmit,
-        getValue: (sample) => sample.inputToSubmitMs,
     },
 ]
 

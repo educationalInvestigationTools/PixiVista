@@ -5,7 +5,6 @@ export type PerformanceMetrics = {
     averageRefreshRateFps: number
     frameTimeMs: number
     cpuRenderTimeMs: number
-    inputToSubmitMs: number | null
     sizeData: SizeData
     resolution: number
     observedAt: Date

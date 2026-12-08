@@ -50,14 +50,6 @@ export class MetricsComponentApi extends RenderLayerDomainApi<MetricsComponentLa
                     precision: 1,
                     lineWidth: 2,
                 },
-                {
-                    id: MetricsSeriesIds.inputToSubmit,
-                    label: 'Input',
-                    color: '#f472b6',
-                    unit: 'ms',
-                    precision: 1,
-                    lineWidth: 2,
-                },
             ],
             windowMs,
         }

@@ -106,7 +106,6 @@ export class MetricsContainer extends ComponentContainer<MetricsComponentApi> {
             averageRefreshRateFps: performanceMetrics.averageRefreshRateFps,
             frameTimeMs: performanceMetrics.frameTimeMs,
             cpuRenderTimeMs: performanceMetrics.cpuRenderTimeMs,
-            inputToSubmitMs: performanceMetrics.inputToSubmitMs,
         }
     }
 

@@ -9,13 +9,11 @@ export const MetricsSeriesIds = {
     averageRefreshRate: 'averageRefreshRate',
     frameTime: 'frameTime',
     cpuRenderTime: 'cpuRenderTime',
-    inputToSubmit: 'inputToSubmit',
 } as const
 
 /**
  * One series of a metrics chart. `x` is normalized to the rolling window and
- * `y` is the raw metric value. A `null` entry represents a gap in the series,
- * for example `inputToSubmitMs` when there has been no recent input.
+ * `y` is the raw metric value. A `null` entry represents a gap in the series.
  */
 export type MetricsSeriesPoints = {
     id: string

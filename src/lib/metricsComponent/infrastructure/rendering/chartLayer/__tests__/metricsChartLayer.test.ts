@@ -69,14 +69,6 @@ function buildTimeStyle(): MetricsChartStyle {
                 precision: 1,
                 lineWidth: 2,
             },
-            {
-                id: MetricsSeriesIds.inputToSubmit,
-                label: 'Input',
-                color: '#f472b6',
-                unit: 'ms',
-                precision: 1,
-                lineWidth: 2,
-            },
         ],
     }
 }
@@ -303,7 +295,7 @@ describe('MetricsChartLayer legend values', () => {
         ])
     })
 
-    it('shows an em dash for null or missing current values', () => {
+    it('shows an em dash for a null current value', () => {
         const { layer, legendLayer } = buildChart(buildTimeStyle())
         layer.updateChartSeries({
             minValue: 0,
@@ -322,11 +314,7 @@ describe('MetricsChartLayer legend values', () => {
             ],
         })
 
-        expect(legendLayer.layoutDesign.Items.map((item) => item.valueText)).toEqual([
-            '16.9',
-            '—',
-            '—',
-        ])
+        expect(legendLayer.layoutDesign.Items.map((item) => item.valueText)).toEqual(['16.9', '—'])
     })
 
     it('updates values without reflowing the legend geometry', () => {
