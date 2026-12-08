@@ -3,26 +3,31 @@ import { ChangeThemeCommand } from '@/application/commands/changeThemeCommand';
 import type { PerformanceMetrics } from '@/core/types/performanceMetrics';
 import { AddPerformanceMetricsCommand } from '@/metricsComponent/application/commands/addPerformanceMetricsCommand';
 import { MetricsContainer } from '@/metricsComponent/domain/metricsContainer';
-import { normalizeMetricsDisplayIntervalMs } from '@/metricsComponent/domain/metricsDisplay';
-import { useThrottledMetricsDisplay } from '@/metricsComponent/presentation/utils/useThrottledMetricsDisplay';
-import { computed, onMounted, watch, onBeforeUnmount, ref } from 'vue';
+import { computed, onMounted, watch, onBeforeUnmount, ref, shallowRef } from 'vue';
 
 
 
 const props = defineProps<{
     metrics?: PerformanceMetrics
     /**
-     * How often the header and charts repaint. Data keeps being sampled every
-     * frame; this only throttles what the user sees. Read at mount time.
+     * Cadence for the header and charts. Data keeps being sampled every frame.
+     * Applied when the panel mounts; later changes are ignored.
      */
     displayIntervalMs?: number
 }>()
 
 const htmlContainerRef = ref<HTMLDivElement | null>(null)
 let metricsContainer: MetricsContainer | null = null
+let disposed = false
 
-const displayIntervalMs = normalizeMetricsDisplayIntervalMs(props.displayIntervalMs)
-const display = useThrottledMetricsDisplay(displayIntervalMs)
+const displayedMetrics = shallowRef<PerformanceMetrics | undefined>(undefined)
+
+function displayMetrics(metrics: PerformanceMetrics | undefined) {
+    if (disposed || metrics === undefined) {
+        return
+    }
+    displayedMetrics.value = metrics
+}
 
 function formatMetricsReadout(metrics: PerformanceMetrics) {
     return `FPS ${metrics.averageRefreshRateFps.toFixed(1)} · Frame ${metrics.frameTimeMs.toFixed(1)} ms · CPU ${metrics.cpuRenderTimeMs.toFixed(1)} ms`
@@ -33,18 +38,20 @@ function formatSizeInfo(metrics: PerformanceMetrics) {
 }
 
 const metricsReadout = computed(() => {
-    const metrics = display.displayed.value
+    const metrics = displayedMetrics.value
     return metrics === undefined ? 'Waiting for metrics...' : formatMetricsReadout(metrics)
 })
 
 const sizeInfo = computed(() => {
-    const metrics = display.displayed.value
+    const metrics = displayedMetrics.value
     return metrics === undefined ? '' : formatSizeInfo(metrics)
 })
 
 function handleThemeChanged(event: Event) {
     const theme = (event as CustomEvent).detail.theme
-    metricsContainer?.eventMediator.publish(new ChangeThemeCommand(theme))
+    void metricsContainer?.eventMediator.publish(new ChangeThemeCommand(theme)).catch((error) => {
+        console.error('Failed to publish metrics theme change', error)
+    })
 }
 
 onMounted(async () => {
@@ -52,17 +59,27 @@ onMounted(async () => {
         return
     }
 
-    metricsContainer = new MetricsContainer()
-    await metricsContainer.init(
-        htmlContainerRef.value,
-        displayIntervalMs,
-    )
-
-    if (props.metrics) {
-        display.push(props.metrics)
+    const displayIntervalMs = props.displayIntervalMs
+    const container = new MetricsContainer()
+    try {
+        await container.init(
+            htmlContainerRef.value,
+            displayIntervalMs,
+            displayMetrics,
+            props.metrics,
+        )
+    } catch (error) {
+        console.error('Failed to initialize metrics panel', error)
+        await container.destroy()
+        return
     }
-    display.start()
 
+    if (disposed) {
+        await container.destroy()
+        return
+    }
+
+    metricsContainer = container
     window.addEventListener('themechanged', handleThemeChanged)
 })
 
@@ -73,25 +90,28 @@ watch(
             return
         }
 
-        // Keep the data path at full sampling rate. Only the displayed sample
-        // is throttled by useThrottledMetricsDisplay.
-        display.push(metricsValue)
-        await metricsContainer.eventMediator.publish(
-            new AddPerformanceMetricsCommand(metricsValue),
-        )
+        try {
+            await metricsContainer.eventMediator.publish(
+                new AddPerformanceMetricsCommand(metricsValue),
+            )
+        } catch (error) {
+            console.error('Failed to publish metrics sample', error)
+        }
     },
 )
 
 
 
-onBeforeUnmount(async () => {
-    display.stop()
+onBeforeUnmount(() => {
+    disposed = true
     window.removeEventListener('themechanged', handleThemeChanged)
-    if (!metricsContainer) {
-        return
-    }
-    await metricsContainer.destroy()
+    const container = metricsContainer
     metricsContainer = null
+    if (container) {
+        void container.destroy().catch((error) => {
+            console.error('Failed to destroy metrics panel', error)
+        })
+    }
 })
 </script>
 

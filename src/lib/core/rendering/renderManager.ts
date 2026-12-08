@@ -15,20 +15,17 @@ import { ChangeCanvasResolutionCommandLabel, type ChangeCanvasResolutionCommand 
 import { themes } from '@/infrastructure/themes/theme'
 import { ChangeThemeCommand, ChangeThemeCommandLabel } from '@/application/commands/changeThemeCommand'
 import { elapsedMsSince, frameTimeToRefreshRateFps, nextAverageRefreshRateFps } from '@/core/rendering/metricsTiming'
+import { normalizeMaxFps, type RenderManagerOptions } from '@/core/rendering/renderManagerOptions'
 
-export type RenderManagerOptions = {
-    /**
-     * Optional ticker cap. Used by the metrics panel's own renderer so it does
-     * not repaint a mostly static canvas at the display's native refresh rate.
-     * The main plot renderer leaves this unset and keeps its normal cadence.
-     */
-    maxFps?: number
-}
+export type { RenderManagerOptions } from '@/core/rendering/renderManagerOptions'
 
 export class RenderManager {
     private pixiRenderer: PixiRenderer
     private eventMediator: EventMediator
-    private readonly options: RenderManagerOptions
+    private readonly maxFps: number | undefined
+    private readonly publishMetrics: boolean
+    private destroyed = false
+    private pixiInitialized = false
     // Timestamp recorded by the resolution command handler. It is consumed by
     // the next pre-render tick to measure input-to-submit latency.
     private pendingInputTimestampMs: number | null = null
@@ -38,15 +35,16 @@ export class RenderManager {
         eventMediator: EventMediator,
         options: RenderManagerOptions = {},
     ) {
+        this.maxFps = normalizeMaxFps(options.maxFps)
+        this.publishMetrics = options.publishMetrics ?? true
         const canvas = document.createElement('canvas')
         canvas.style.height = '100%'
         canvas.style.width = '100%'
         htmlElement.appendChild(canvas)
         this.pixiRenderer = new PixiRenderer(canvas)
         this.eventMediator = eventMediator
-        this.options = options
         this.eventMediator.addHandler<DestroyCommand>(DestroyCommandEventLabel, async () =>
-            this.pixiRenderer.destroy(),
+            this.destroy(),
         )
         this.eventMediator.addHandler<ChangeCanvasResolutionCommand>(
             ChangeCanvasResolutionCommandLabel,
@@ -64,12 +62,19 @@ export class RenderManager {
 
     }
     async init(componentRenderLayer: RenderLayer<LayoutDesign>) {
+        if (this.destroyed) {
+            throw new Error('RenderManager cannot be initialized after destroy')
+        }
         await this.pixiRenderer.init()
-        const maxFps = this.options.maxFps
-        if (maxFps !== undefined && Number.isFinite(maxFps) && maxFps > 0) {
+        this.pixiInitialized = true
+        if (this.destroyed) {
+            this.pixiRenderer.destroy()
+            return
+        }
+        if (this.maxFps !== undefined && this.maxFps > 0) {
             // The ticker also lowers minFPS when maxFPS is below it, so a
             // small value such as 2 is valid.
-            this.pixiRenderer.app.ticker.maxFPS = maxFps
+            this.pixiRenderer.app.ticker.maxFPS = this.maxFps
         }
         this.eventMediator.addHandler<ChangeThemeCommand>(ChangeThemeCommandLabel, async (command) => {
             const theme = command.theme
@@ -102,38 +107,50 @@ export class RenderManager {
             componentLayer.Draw()
         })
 
-        // Post-render at UTILITY priority, after Pixi's LOW-priority render.
-        // Measures the whole rendering step: size read, pending state apply,
-        // layer draw, and Pixi's render pass.
-        this.pixiRenderer.app.ticker.add(
-            () => {
-                if (frameSizeData === null) return
+        if (this.publishMetrics) {
+            // Post-render at UTILITY priority, after Pixi's LOW-priority render.
+            // Measures the whole rendering step: size read, pending state apply,
+            // layer draw, and Pixi's render pass.
+            this.pixiRenderer.app.ticker.add(
+                () => {
+                    if (frameSizeData === null) return
 
-                const frameTimeMs = this.pixiRenderer.app.ticker.elapsedMS
-                const refreshRateFps = frameTimeToRefreshRateFps(frameTimeMs)
-                averageRefreshRateFps = nextAverageRefreshRateFps(
-                    averageRefreshRateFps,
-                    refreshRateFps,
-                )
+                    const frameTimeMs = this.pixiRenderer.app.ticker.elapsedMS
+                    const refreshRateFps = frameTimeToRefreshRateFps(frameTimeMs)
+                    averageRefreshRateFps = nextAverageRefreshRateFps(
+                        averageRefreshRateFps,
+                        refreshRateFps,
+                    )
 
-                const performanceMetrics: PerformanceMetrics = {
-                    refreshRateFps,
-                    averageRefreshRateFps: averageRefreshRateFps ?? 0,
-                    frameTimeMs,
-                    cpuRenderTimeMs: performance.now() - frameStart,
-                    inputToSubmitMs,
-                    sizeData: {
-                        width: frameSizeData.width,
-                        height: frameSizeData.height,
-                    },
-                    resolution: this.pixiRenderer.resolution,
-                    observedAt: new Date(),
-                }
-                this.eventMediator.publish(new GetPerformanceMetrics(performanceMetrics))
-            },
-            undefined,
-            UPDATE_PRIORITY.UTILITY,
-        )
+                    const performanceMetrics: PerformanceMetrics = {
+                        refreshRateFps,
+                        averageRefreshRateFps: averageRefreshRateFps ?? 0,
+                        frameTimeMs,
+                        cpuRenderTimeMs: performance.now() - frameStart,
+                        inputToSubmitMs,
+                        sizeData: {
+                            width: frameSizeData.width,
+                            height: frameSizeData.height,
+                        },
+                        resolution: this.pixiRenderer.resolution,
+                        observedAt: new Date(),
+                    }
+                    this.eventMediator.publish(new GetPerformanceMetrics(performanceMetrics))
+                },
+                undefined,
+                UPDATE_PRIORITY.UTILITY,
+            )
+        }
+    }
+
+    destroy() {
+        if (this.destroyed) {
+            return
+        }
+        this.destroyed = true
+        if (this.pixiInitialized) {
+            this.pixiRenderer.destroy()
+        }
     }
 
     get sizeData() {

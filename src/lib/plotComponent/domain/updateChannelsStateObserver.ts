@@ -33,10 +33,6 @@ export class UpdateChannelsStateObserver extends Observer<RenderDependencies> {
         await super.init()
     }
 
-    async destroy(): Promise<void> {
-        this.stop()
-    }
-
     async update(currentObserved: RenderDependencies): Promise<void> {
         await this.updateChannelsState(currentObserved)
     }
@@ -50,6 +46,9 @@ export class UpdateChannelsStateObserver extends Observer<RenderDependencies> {
             viewPort,
             expectedWidth,
         )
+        if (this.isDisposed) {
+            return
+        }
         await this.componentApi.updateSignalData(updatedData)
     }
 }

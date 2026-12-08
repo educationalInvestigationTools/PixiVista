@@ -1,3 +1,4 @@
+import { DestroyCommand } from "@/application/commands/destroyCommand"
 import { RenderManager } from "@/core/rendering/renderManager"
 import { ChangeViewPortCommand, ChangeViewPortCommandEventLabel } from "@/plotComponent/application/commands/changeViewPortCommand"
 import type { SignalSourceManager } from "@/plotComponent/application/interfaces/signalSource"
@@ -10,6 +11,7 @@ import { EventMediator } from "@/utils/eventMediator"
 
 export class PlotComponentContainer {
     private updateChannelsStateObserver?: UpdateChannelsStateObserver
+    private destroyed = false
     readonly eventMediator: EventMediator
 
     constructor() {
@@ -31,6 +33,9 @@ export class PlotComponentContainer {
         const plotState = new PlotState(dataManagerWorker)
         this.eventMediator.addHandler<ChangeViewPortCommand>(ChangeViewPortCommandEventLabel, async (command) => await plotState.changeViewPort(command.viewPort))
         await renderer.init(componentLayerApi.Component)
+        if (this.destroyed) {
+            return
+        }
 
         const target = htmlElement.querySelector('canvas')
         target!.style.touchAction = 'pan-y'
@@ -41,7 +46,20 @@ export class PlotComponentContainer {
             componentLayerApi,
         )
         await this.updateChannelsStateObserver.init()
+        if (this.destroyed) {
+            await this.updateChannelsStateObserver.destroy()
+            this.updateChannelsStateObserver = undefined
+        }
     }
 
-    async destroy() { }
+    async destroy() {
+        if (this.destroyed) {
+            return
+        }
+        this.destroyed = true
+        await this.updateChannelsStateObserver?.destroy()
+        this.updateChannelsStateObserver = undefined
+        await this.eventMediator.publish(new DestroyCommand())
+        this.eventMediator.handlers.clear()
+    }
 }

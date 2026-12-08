@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { DestroyCommand } from '@/application/commands/destroyCommand'
 import { usePerformanceMetricsBridge } from '@/metricsComponent/presentation/utils/usePerformanceMetricsBridge'
 import { ChangeViewPortCommand } from '@/plotComponent/application/commands/changeViewPortCommand'
 import type { SignalSourceManager } from '@/plotComponent/application/interfaces/signalSource'
@@ -306,8 +305,14 @@ function buildAnnotationsTree(): AnnotationNode[] {
     return [channelsRoot]
 }
 
-onBeforeUnmount(async () => {
-    await diContainer?.eventMediator.publish(new DestroyCommand())
+onBeforeUnmount(() => {
+    const container = diContainer
+    diContainer = null
+    if (container) {
+        void container.destroy().catch((error) => {
+            console.error('Failed to destroy plot container', error)
+        })
+    }
 })
 
 async function updateViewPort(startSeconds?: number, lengthSeconds?: number) {
