@@ -1,22 +1,28 @@
 <script setup lang="ts">
 import { ChangeThemeCommand } from '@/application/commands/changeThemeCommand';
-import { DestroyCommand } from '@/application/commands/destroyCommand';
 import type { PerformanceMetrics } from '@/core/types/performanceMetrics';
 import { AddPerformanceMetricsCommand } from '@/metricsComponent/application/commands/addPerformanceMetricsCommand';
 import { MetricsContainer } from '@/metricsComponent/domain/metricsContainer';
-import { ref, onMounted, watch, onBeforeUnmount } from 'vue';
+import { normalizeMetricsDisplayIntervalMs } from '@/metricsComponent/domain/metricsDisplay';
+import { useThrottledMetricsDisplay } from '@/metricsComponent/presentation/utils/useThrottledMetricsDisplay';
+import { computed, onMounted, watch, onBeforeUnmount, ref } from 'vue';
 
 
 
 const props = defineProps<{
     metrics?: PerformanceMetrics
+    /**
+     * How often the header and charts repaint. Data keeps being sampled every
+     * frame; this only throttles what the user sees. Read at mount time.
+     */
+    displayIntervalMs?: number
 }>()
 
 const htmlContainerRef = ref<HTMLDivElement | null>(null)
 let metricsContainer: MetricsContainer | null = null
 
-const metricsReadout = ref('Waiting for metrics...')
-const sizeInfo = ref('')
+const displayIntervalMs = normalizeMetricsDisplayIntervalMs(props.displayIntervalMs)
+const display = useThrottledMetricsDisplay(displayIntervalMs)
 
 function formatMetricsReadout(metrics: PerformanceMetrics) {
     return `FPS ${metrics.averageRefreshRateFps.toFixed(1)} · Frame ${metrics.frameTimeMs.toFixed(1)} ms · CPU ${metrics.cpuRenderTimeMs.toFixed(1)} ms`
@@ -24,6 +30,21 @@ function formatMetricsReadout(metrics: PerformanceMetrics) {
 
 function formatSizeInfo(metrics: PerformanceMetrics) {
     return `Resolution ${Math.round(metrics.sizeData.width)} x ${Math.round(metrics.sizeData.height)}, DPR ${metrics.resolution.toFixed(2)}`
+}
+
+const metricsReadout = computed(() => {
+    const metrics = display.displayed.value
+    return metrics === undefined ? 'Waiting for metrics...' : formatMetricsReadout(metrics)
+})
+
+const sizeInfo = computed(() => {
+    const metrics = display.displayed.value
+    return metrics === undefined ? '' : formatSizeInfo(metrics)
+})
+
+function handleThemeChanged(event: Event) {
+    const theme = (event as CustomEvent).detail.theme
+    metricsContainer?.eventMediator.publish(new ChangeThemeCommand(theme))
 }
 
 onMounted(async () => {
@@ -34,18 +55,15 @@ onMounted(async () => {
     metricsContainer = new MetricsContainer()
     await metricsContainer.init(
         htmlContainerRef.value,
+        displayIntervalMs,
     )
 
     if (props.metrics) {
-        await metricsContainer.eventMediator.publish(new AddPerformanceMetricsCommand(props.metrics))
-        metricsReadout.value = formatMetricsReadout(props.metrics)
-        sizeInfo.value = formatSizeInfo(props.metrics)
+        display.push(props.metrics)
     }
+    display.start()
 
-    window.addEventListener('themechanged', (event) => {
-        const theme = (event as CustomEvent).detail.theme
-        metricsContainer?.eventMediator.publish(new ChangeThemeCommand(theme))
-    })
+    window.addEventListener('themechanged', handleThemeChanged)
 })
 
 watch(
@@ -55,22 +73,24 @@ watch(
             return
         }
 
+        // Keep the data path at full sampling rate. Only the displayed sample
+        // is throttled by useThrottledMetricsDisplay.
+        display.push(metricsValue)
         await metricsContainer.eventMediator.publish(
             new AddPerformanceMetricsCommand(metricsValue),
         )
-
-        metricsReadout.value = formatMetricsReadout(metricsValue)
-        sizeInfo.value = formatSizeInfo(metricsValue)
     },
 )
 
 
 
 onBeforeUnmount(async () => {
+    display.stop()
+    window.removeEventListener('themechanged', handleThemeChanged)
     if (!metricsContainer) {
         return
     }
-    await metricsContainer.eventMediator.publish(new DestroyCommand())
+    await metricsContainer.destroy()
     metricsContainer = null
 })
 </script>

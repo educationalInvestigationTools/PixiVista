@@ -16,20 +16,35 @@ import { themes } from '@/infrastructure/themes/theme'
 import { ChangeThemeCommand, ChangeThemeCommandLabel } from '@/application/commands/changeThemeCommand'
 import { elapsedMsSince, frameTimeToRefreshRateFps, nextAverageRefreshRateFps } from '@/core/rendering/metricsTiming'
 
+export type RenderManagerOptions = {
+    /**
+     * Optional ticker cap. Used by the metrics panel's own renderer so it does
+     * not repaint a mostly static canvas at the display's native refresh rate.
+     * The main plot renderer leaves this unset and keeps its normal cadence.
+     */
+    maxFps?: number
+}
+
 export class RenderManager {
     private pixiRenderer: PixiRenderer
     private eventMediator: EventMediator
+    private readonly options: RenderManagerOptions
     // Timestamp recorded by the resolution command handler. It is consumed by
     // the next pre-render tick to measure input-to-submit latency.
     private pendingInputTimestampMs: number | null = null
 
-    constructor(htmlElement: HTMLElement, eventMediator: EventMediator) {
+    constructor(
+        htmlElement: HTMLElement,
+        eventMediator: EventMediator,
+        options: RenderManagerOptions = {},
+    ) {
         const canvas = document.createElement('canvas')
         canvas.style.height = '100%'
         canvas.style.width = '100%'
         htmlElement.appendChild(canvas)
         this.pixiRenderer = new PixiRenderer(canvas)
         this.eventMediator = eventMediator
+        this.options = options
         this.eventMediator.addHandler<DestroyCommand>(DestroyCommandEventLabel, async () =>
             this.pixiRenderer.destroy(),
         )
@@ -50,6 +65,12 @@ export class RenderManager {
     }
     async init(componentRenderLayer: RenderLayer<LayoutDesign>) {
         await this.pixiRenderer.init()
+        const maxFps = this.options.maxFps
+        if (maxFps !== undefined && Number.isFinite(maxFps) && maxFps > 0) {
+            // The ticker also lowers minFPS when maxFPS is below it, so a
+            // small value such as 2 is valid.
+            this.pixiRenderer.app.ticker.maxFPS = maxFps
+        }
         this.eventMediator.addHandler<ChangeThemeCommand>(ChangeThemeCommandLabel, async (command) => {
             const theme = command.theme
             const hexColor = parseInt(themes[theme].panelBg.replace('#', ''), 16)

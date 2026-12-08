@@ -1,23 +1,45 @@
+import { DestroyCommand } from '@/application/commands/destroyCommand'
+import { RenderManager } from '@/core/rendering/renderManager'
 import { MetricsState } from '@/metricsComponent/domain/metricsState'
 import { MetricsObserver } from '@/metricsComponent/domain/metricsObserver'
+import {
+    DEFAULT_METRICS_DISPLAY_INTERVAL_MS,
+    normalizeMetricsDisplayIntervalMs,
+} from '@/metricsComponent/domain/metricsDisplay'
 import { AddPerformanceMetricsCommandEventLabel, type AddPerformanceMetricsCommand } from '@/metricsComponent/application/commands/addPerformanceMetricsCommand'
 import { EventMediator } from '@/utils/eventMediator'
-import { RenderManager } from '@/core/rendering/renderManager'
 import { MetricsComponentApi } from '@/metricsComponent/domain/metricsComponentApi'
+
+// The metrics canvas is mostly static and its data only changes at the display
+// cadence. Rendering it at the main plot's refresh rate wastes GPU time.
+const METRICS_CANVAS_MAX_FPS = 2
+
 export class MetricsContainer {
     readonly eventMediator: EventMediator = new EventMediator()
     private metricsObserver?: MetricsObserver
 
-    async init(htmlElement: HTMLElement) {
+    async init(
+        htmlElement: HTMLElement,
+        displayIntervalMs: number = DEFAULT_METRICS_DISPLAY_INTERVAL_MS,
+    ) {
+        const normalizedDisplayIntervalMs = normalizeMetricsDisplayIntervalMs(displayIntervalMs)
         const windowMs = 1000 * 60
-        const renderManager = new RenderManager(htmlElement, this.eventMediator)
+        const renderManager = new RenderManager(
+            htmlElement,
+            this.eventMediator,
+            { maxFps: METRICS_CANVAS_MAX_FPS },
+        )
         const componentApi = new MetricsComponentApi(this.eventMediator, windowMs)
         await renderManager.init(componentApi.Component)
         const target = htmlElement.querySelector('canvas')
         target!.style.touchAction = 'auto'
 
         const state = new MetricsState(windowMs)
-        this.metricsObserver = new MetricsObserver(state, componentApi)
+        this.metricsObserver = new MetricsObserver(
+            state,
+            componentApi,
+            normalizedDisplayIntervalMs,
+        )
 
         this.eventMediator.addHandler<AddPerformanceMetricsCommand>(
             AddPerformanceMetricsCommandEventLabel,
@@ -35,5 +57,11 @@ export class MetricsContainer {
             },
         )
         await this.metricsObserver.init()
+    }
+
+    async destroy() {
+        await this.metricsObserver?.destroy()
+        this.metricsObserver = undefined
+        await this.eventMediator.publish(new DestroyCommand())
     }
 }
