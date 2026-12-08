@@ -3,6 +3,7 @@ import {
     DEFAULT_METRICS_DISPLAY_INTERVAL_MS,
     MAX_METRICS_DISPLAY_INTERVAL_MS,
     MIN_METRICS_DISPLAY_INTERVAL_MS,
+    MetricsDisplayIntervalError,
     metricsCanvasMaxFps,
     normalizeMetricsDisplayIntervalMs,
 } from '@/metricsComponent/domain/metricsDisplay'
@@ -28,16 +29,18 @@ describe('normalizeMetricsDisplayIntervalMs', () => {
     })
 
     it('throws for non-finite, non-positive, and out-of-range values', () => {
-        expect(() => normalizeMetricsDisplayIntervalMs(Number.NaN)).toThrow(RangeError)
-        expect(() => normalizeMetricsDisplayIntervalMs(Number.POSITIVE_INFINITY)).toThrow(
-            RangeError,
+        expect(() => normalizeMetricsDisplayIntervalMs(Number.NaN)).toThrow(
+            MetricsDisplayIntervalError,
         )
-        expect(() => normalizeMetricsDisplayIntervalMs(0)).toThrow(RangeError)
-        expect(() => normalizeMetricsDisplayIntervalMs(-100)).toThrow(RangeError)
-        expect(() => normalizeMetricsDisplayIntervalMs(1)).toThrow(RangeError)
+        expect(() => normalizeMetricsDisplayIntervalMs(Number.POSITIVE_INFINITY)).toThrow(
+            MetricsDisplayIntervalError,
+        )
+        expect(() => normalizeMetricsDisplayIntervalMs(0)).toThrow(MetricsDisplayIntervalError)
+        expect(() => normalizeMetricsDisplayIntervalMs(-100)).toThrow(MetricsDisplayIntervalError)
+        expect(() => normalizeMetricsDisplayIntervalMs(1)).toThrow(MetricsDisplayIntervalError)
         expect(() =>
             normalizeMetricsDisplayIntervalMs(MAX_METRICS_DISPLAY_INTERVAL_MS + 1),
-        ).toThrow(RangeError)
+        ).toThrow(MetricsDisplayIntervalError)
     })
 })
 
@@ -50,7 +53,7 @@ describe('metricsCanvasMaxFps', () => {
     })
 
     it('rejects an invalid interval', () => {
-        expect(() => metricsCanvasMaxFps(0)).toThrow(RangeError)
-        expect(() => metricsCanvasMaxFps(Number.NaN)).toThrow(RangeError)
+        expect(() => metricsCanvasMaxFps(0)).toThrow(MetricsDisplayIntervalError)
+        expect(() => metricsCanvasMaxFps(Number.NaN)).toThrow(MetricsDisplayIntervalError)
     })
 })

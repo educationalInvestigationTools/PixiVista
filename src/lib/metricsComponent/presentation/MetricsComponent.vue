@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { ChangeThemeCommand } from '@/application/commands/changeThemeCommand';
-import type { PerformanceMetrics } from '@/core/types/performanceMetrics';
-import { AddPerformanceMetricsCommand } from '@/metricsComponent/application/commands/addPerformanceMetricsCommand';
-import { MetricsContainer } from '@/metricsComponent/domain/metricsContainer';
-import { computed, onMounted, watch, onBeforeUnmount, ref, shallowRef } from 'vue';
-
-
+import { ChangeThemeCommand } from '@/application/commands/changeThemeCommand'
+import type { PerformanceMetrics } from '@/core/types/performanceMetrics'
+import { AddPerformanceMetricsCommand } from '@/metricsComponent/application/commands/addPerformanceMetricsCommand'
+import { MetricsContainer } from '@/metricsComponent/domain/metricsContainer'
+import { MetricsDisplayIntervalError } from '@/metricsComponent/domain/metricsDisplay'
+import { computed, onMounted, watch, onBeforeUnmount, ref, shallowRef } from 'vue'
 
 const props = defineProps<{
     metrics?: PerformanceMetrics
@@ -75,11 +74,16 @@ onMounted(async () => {
             initialMetrics: props.metrics,
         })
     } catch (error) {
-        if (error instanceof RangeError) {
+        if (error instanceof MetricsDisplayIntervalError) {
             initError.value = 'Invalid metrics display interval'
+            await container.destroy()
             return
         }
-        await container.destroy()
+        try {
+            await container.destroy()
+        } catch (destroyError) {
+            console.error('Failed to destroy metrics panel after init failure', destroyError)
+        }
         throw error
     }
 
@@ -108,8 +112,6 @@ watch(
         }
     },
 )
-
-
 
 onBeforeUnmount(() => {
     disposed = true
