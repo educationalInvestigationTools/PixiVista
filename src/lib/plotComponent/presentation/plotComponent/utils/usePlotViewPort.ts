@@ -1,5 +1,5 @@
 import { ChangeViewPortCommand } from '@/plotComponent/application/commands/changeViewPortCommand'
-import type { ViewPort } from '@/plotComponent/application/types/viewPort'
+import { ViewPort } from '@/plotComponent/application/types/viewPort'
 import {
     INITIAL_VIEW_PORT_LENGTH_SECONDS,
     INITIAL_VIEW_PORT_START_SECONDS,
@@ -22,10 +22,9 @@ type UsePlotViewPortOptions = {
 }
 
 export function usePlotViewPort({ durationSeconds, getEventMediator }: UsePlotViewPortOptions) {
-    const viewPortRef: Ref<ViewPort> = ref({
-        startSeconds: INITIAL_VIEW_PORT_START_SECONDS,
-        lengthSeconds: INITIAL_VIEW_PORT_LENGTH_SECONDS,
-    })
+    const viewPortRef: Ref<ViewPort> = ref(
+        new ViewPort(INITIAL_VIEW_PORT_START_SECONDS, INITIAL_VIEW_PORT_LENGTH_SECONDS),
+    )
 
     const canZoomIn = computed(() => canZoomInViewPort(viewPortRef.value.lengthSeconds))
     const canZoomOut = computed(() => canZoomOutViewPort(viewPortRef.value.lengthSeconds))

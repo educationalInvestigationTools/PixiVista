@@ -17,6 +17,7 @@ import {
     normalizeMetricsChartIntervalMs,
     normalizeMetricsDisplayIntervalMs,
 } from '@/metricsComponent/domain/metricsDisplay'
+import type { ObserverErrorHandler } from '@/core/observer'
 import { MetricsObserver } from '@/metricsComponent/domain/metricsObserver'
 import { MetricsState, type MetricsSample } from '@/metricsComponent/domain/metricsState'
 
@@ -33,23 +34,26 @@ export type MetricsContainerOptions = {
      * easier to read.
      */
     displayIntervalMs?: number
-    onDisplay?: (metrics: PerformanceMetrics) => void
+    onDisplay: (metrics: PerformanceMetrics) => void
+    onError: ObserverErrorHandler
     initialMetrics?: PerformanceMetrics
 }
 
 export class MetricsContainer extends ComponentContainer<MetricsComponentApi> {
     private readonly chartIntervalMs: number
     private readonly displayIntervalMs: number
-    private readonly onDisplay?: (metrics: PerformanceMetrics) => void
+    private readonly onDisplay: (metrics: PerformanceMetrics) => void
+    private readonly onError: ObserverErrorHandler
     private readonly initialMetrics?: PerformanceMetrics
     private latestMetrics?: PerformanceMetrics
     private displayedOnce = false
 
-    constructor(options: MetricsContainerOptions = {}) {
+    constructor(options: MetricsContainerOptions) {
         super()
         this.chartIntervalMs = normalizeMetricsChartIntervalMs(options.chartIntervalMs)
         this.displayIntervalMs = normalizeMetricsDisplayIntervalMs(options.displayIntervalMs)
         this.onDisplay = options.onDisplay
+        this.onError = options.onError
         this.initialMetrics = options.initialMetrics
     }
 
@@ -79,6 +83,7 @@ export class MetricsContainer extends ComponentContainer<MetricsComponentApi> {
         const observer = new MetricsObserver(
             state,
             componentApi,
+            this.onError,
             this.chartIntervalMs,
             this.displayIntervalMs,
             () => this.displayLatest(),
@@ -119,6 +124,6 @@ export class MetricsContainer extends ComponentContainer<MetricsComponentApi> {
             return
         }
         this.displayedOnce = true
-        this.onDisplay?.(this.latestMetrics)
+        this.onDisplay(this.latestMetrics)
     }
 }

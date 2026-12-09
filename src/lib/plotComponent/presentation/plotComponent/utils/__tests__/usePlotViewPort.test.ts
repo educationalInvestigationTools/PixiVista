@@ -3,7 +3,7 @@ import {
     ChangeViewPortCommand,
     ChangeViewPortCommandEventLabel,
 } from '@/plotComponent/application/commands/changeViewPortCommand'
-import type { ViewPort } from '@/plotComponent/application/types/viewPort'
+import { ViewPort } from '@/plotComponent/application/types/viewPort'
 import {
     INITIAL_VIEW_PORT_LENGTH_SECONDS,
     INITIAL_VIEW_PORT_START_SECONDS,
@@ -44,10 +44,10 @@ function createFixture() {
 }
 
 function initialViewPort(): ViewPort {
-    return {
-        startSeconds: INITIAL_VIEW_PORT_START_SECONDS,
-        lengthSeconds: INITIAL_VIEW_PORT_LENGTH_SECONDS,
-    }
+    return new ViewPort(
+        INITIAL_VIEW_PORT_START_SECONDS,
+        INITIAL_VIEW_PORT_LENGTH_SECONDS,
+    )
 }
 
 describe('usePlotViewPort', () => {
@@ -69,19 +69,22 @@ describe('usePlotViewPort', () => {
 
         await controller.updateViewPort(DURATION_SECONDS * 2, MAX_VIEW_PORT_LENGTH_SECONDS * 2)
 
-        assert.deepEqual(controller.viewPortRef.value, {
-            startSeconds: DURATION_SECONDS - MAX_VIEW_PORT_LENGTH_SECONDS,
-            lengthSeconds: MAX_VIEW_PORT_LENGTH_SECONDS,
-        })
+        assert.deepEqual(
+            controller.viewPortRef.value,
+            new ViewPort(
+                DURATION_SECONDS - MAX_VIEW_PORT_LENGTH_SECONDS,
+                MAX_VIEW_PORT_LENGTH_SECONDS,
+            ),
+        )
         assert.deepEqual(publishedViewPorts[0], controller.viewPortRef.value)
         assert.equal(controller.canZoomOut.value, false)
 
         await controller.updateViewPort(-10, MIN_VIEW_PORT_LENGTH_SECONDS / 2)
 
-        assert.deepEqual(controller.viewPortRef.value, {
-            startSeconds: INITIAL_VIEW_PORT_START_SECONDS,
-            lengthSeconds: MIN_VIEW_PORT_LENGTH_SECONDS,
-        })
+        assert.deepEqual(
+            controller.viewPortRef.value,
+            new ViewPort(INITIAL_VIEW_PORT_START_SECONDS, MIN_VIEW_PORT_LENGTH_SECONDS),
+        )
         assert.equal(controller.canZoomIn.value, false)
     })
 
@@ -91,10 +94,7 @@ describe('usePlotViewPort', () => {
         await controller.updateViewPort(50, 10)
         await controller.zoomAt(0.5, 0.5)
 
-        assert.deepEqual(controller.viewPortRef.value, {
-            startSeconds: 52.5,
-            lengthSeconds: 5,
-        })
+        assert.deepEqual(controller.viewPortRef.value, new ViewPort(52.5, 5))
     })
 
     it('zooms and pans by fractions for gesture handlers', async () => {
@@ -119,10 +119,7 @@ describe('usePlotViewPort', () => {
             currentPositionSeconds: 20,
             lengthSeconds: 4,
         })
-        assert.deepEqual(controller.viewPortRef.value, {
-            startSeconds: 20,
-            lengthSeconds: 4,
-        })
+        assert.deepEqual(controller.viewPortRef.value, new ViewPort(20, 4))
 
         controller.zoomOut()
         closeTo(controller.viewPortRef.value.lengthSeconds, 4 * ZOOM_OUT_BUTTON_FACTOR)

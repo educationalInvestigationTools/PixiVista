@@ -1,6 +1,13 @@
 import type { OneDimNormalizedSignal } from "@/plotComponent/application/types/oneDimNormalizedSignal";
-import { ViewPort } from "@/plotComponent/application/types/viewPort";
-import type { DataManager } from "@/plotComponent/domain/dataManager/dataManager";
+import {
+    cloneViewPort,
+    type ViewPort,
+} from "@/plotComponent/application/types/viewPort";
+import {
+    DataManagerTerminatedError,
+    type DataManager,
+} from "@/plotComponent/domain/dataManager/dataManager";
+import { createInitialViewPort } from "@/plotComponent/domain/initialViewPort";
 
 export class PlotState {
     private viewPort: ViewPort
@@ -12,12 +19,12 @@ export class PlotState {
     }
 
     constructor(dataManager: DataManager) {
-        this.viewPort = new ViewPort(0, 10)
+        this.viewPort = createInitialViewPort()
         this.dataManager = dataManager
     }
 
     async changeViewPort(viewPort: ViewPort): Promise<void> {
-        this.viewPort = viewPort
+        this.viewPort = cloneViewPort(viewPort)
     }
 
     dispose(): void {
@@ -41,7 +48,7 @@ export class PlotState {
         try {
             return await this.dataManager.fetchData(labels, viewPort, expectedWidth)
         } catch (error) {
-            if (this.disposed) {
+            if (error instanceof DataManagerTerminatedError) {
                 return []
             }
             throw error

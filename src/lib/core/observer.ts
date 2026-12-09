@@ -3,6 +3,23 @@ export interface ObserverLifecycle {
     destroy(): Promise<void>
 }
 
+export type ObserverErrorHandler = (error: Error) => void
+
+export interface ObserverOptions<T> {
+    areEqual: (left: T, right: T) => boolean
+    clone: (value: T) => T
+    currentValue: () => T
+    onError: ObserverErrorHandler
+    refreshIntervalMs?: number
+}
+
+export class ObserverNotStartedError extends Error {
+    constructor() {
+        super('Observer cannot refresh before it is initialized')
+        this.name = 'ObserverNotStartedError'
+    }
+}
+
 export abstract class Observer<T> implements ObserverLifecycle {
     private lastObservedValue: T | null = null
     private timeoutId: ReturnType<typeof setTimeout> | null = null
@@ -10,23 +27,23 @@ export abstract class Observer<T> implements ObserverLifecycle {
     private generation = 0
     private disposed = false
     private destroyed = false
-    protected readonly refreshIntervalMs: number
-    private readonly areEqual: (arg0: T, arg1: T) => boolean
-    private readonly clone: (arg0: T) => T
+    private started = false
+    private destroyPromise: Promise<void> | null = null
+    private readonly refreshIntervalMs: number
+    private readonly areEqual: (left: T, right: T) => boolean
+    private readonly clone: (value: T) => T
     private readonly currentValueObserver: () => T
+    private readonly onError: ObserverErrorHandler
 
-    protected constructor(
-        areEqual: (arg0: T, arg1: T) => boolean,
-        clone: (arg0: T) => T,
-        currentValue: () => T,
-        refreshIntervalMs: number = 1000 / 30,
-    ) {
+    protected constructor(options: ObserverOptions<T>) {
+        const refreshIntervalMs = options.refreshIntervalMs ?? 1000 / 30
         if (!Number.isFinite(refreshIntervalMs) || refreshIntervalMs <= 0) {
             throw new RangeError(`Invalid observer refresh interval: ${refreshIntervalMs}`)
         }
-        this.areEqual = areEqual
-        this.clone = clone
-        this.currentValueObserver = currentValue
+        this.areEqual = options.areEqual
+        this.clone = options.clone
+        this.currentValueObserver = options.currentValue
+        this.onError = options.onError
         this.refreshIntervalMs = refreshIntervalMs
     }
 
@@ -37,6 +54,7 @@ export abstract class Observer<T> implements ObserverLifecycle {
         this.stop()
         this.lastObservedValue = null
         this.disposed = false
+        this.started = true
         this.generation += 1
         const generation = this.generation
         await this.enqueueTick(generation)
@@ -44,18 +62,22 @@ export abstract class Observer<T> implements ObserverLifecycle {
     }
 
     async refreshNow(): Promise<void> {
-        if (this.disposed) {
-            return
+        if (!this.isActive) {
+            throw new ObserverNotStartedError()
         }
         await this.enqueueTick(this.generation, true)
     }
 
+    protected get isActive(): boolean {
+        return this.started && !this.disposed && !this.destroyed
+    }
+
     protected get isDisposed(): boolean {
-        return this.disposed
+        return !this.isActive
     }
 
     private scheduleNext(generation: number) {
-        if (this.disposed || generation !== this.generation) {
+        if (!this.isActive || generation !== this.generation) {
             return
         }
         this.timeoutId = setTimeout(() => {
@@ -66,12 +88,12 @@ export abstract class Observer<T> implements ObserverLifecycle {
 
     private enqueueTick(generation: number, force = false): Promise<void> {
         const tick = this.serial.then(() => this.runTick(generation, force))
-        this.serial = tick.catch(() => {})
+        this.serial = tick.catch((error: Error) => this.handleUnexpectedFailure(error))
         return tick
     }
 
     private async runTick(generation: number, force = false) {
-        if (this.disposed || generation !== this.generation) {
+        if (!this.isActive || generation !== this.generation) {
             return
         }
         try {
@@ -89,17 +111,24 @@ export abstract class Observer<T> implements ObserverLifecycle {
                 this.lastObservedValue = cloned
             }
         } catch (error) {
-            this.handleError(error)
+            const failure = error instanceof Error ? error : new Error(String(error))
+            this.handleError(failure)
         }
     }
 
-    protected handleError(error: unknown) {
+    protected handleError(error: Error) {
         this.stop()
-        console.error('Observer update failed; observation stopped', error)
+        this.onError(error)
+    }
+
+    private handleUnexpectedFailure(error: Error) {
+        this.stop()
+        console.error('Observer tick failed; observation stopped', error)
     }
 
     protected stop() {
         this.disposed = true
+        this.started = false
         this.generation += 1
         if (this.timeoutId === null) {
             return
@@ -108,15 +137,13 @@ export abstract class Observer<T> implements ObserverLifecycle {
         this.timeoutId = null
     }
 
-    protected async onDestroy(): Promise<void> {}
-
-    async destroy(): Promise<void> {
-        if (this.destroyed) {
-            return
+    destroy(): Promise<void> {
+        if (this.destroyPromise === null) {
+            this.destroyed = true
+            this.stop()
+            this.destroyPromise = Promise.resolve()
         }
-        this.destroyed = true
-        this.stop()
-        await this.onDestroy()
+        return this.destroyPromise
     }
 
     abstract update(currentObserved: T): Promise<void>

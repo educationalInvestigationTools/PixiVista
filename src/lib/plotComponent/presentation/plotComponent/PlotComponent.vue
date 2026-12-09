@@ -3,7 +3,10 @@ import { usePerformanceMetricsBridge } from '@/metricsComponent/presentation/uti
 import type { SignalSourceManager } from '@/plotComponent/application/interfaces/signalSource'
 import type { PlotComponentContainer } from '@/plotComponent/container/plotComponentContainer'
 import { useChannelAnnotations } from '@/plotComponent/presentation/plotComponent/utils/useChannelAnnotations'
-import { usePlotContainer } from '@/plotComponent/presentation/plotComponent/utils/usePlotContainer'
+import {
+    usePlotContainer,
+    type PlotContainerInitError,
+} from '@/plotComponent/presentation/plotComponent/utils/usePlotContainer'
 import { usePlotInteractions } from '@/plotComponent/presentation/plotComponent/utils/usePlotInteractions'
 import { usePlotSettings } from '@/plotComponent/presentation/plotComponent/utils/usePlotSettings'
 import { usePlotViewPort } from '@/plotComponent/presentation/plotComponent/utils/usePlotViewPort'
@@ -31,6 +34,8 @@ const props = defineProps<{
 
 const htmlContainerRef = ref<HTMLDivElement | null>(null)
 const containerRef = shallowRef<PlotComponentContainer | null>(null)
+const initError = ref('')
+const plotReady = ref(false)
 
 const signalsLargestDurationSeconds = Math.max(
     ...props.signalSourcesManager.allSignalsBuildData.map((signal) => signal.totalSeconds),
@@ -77,19 +82,38 @@ const {
     getEventMediator,
 })
 
-const { bindInteractions } = usePlotInteractions({
+const { bindInteractions, applyCurrentViewportScale } = usePlotInteractions({
     htmlContainerRef,
     viewPortRef,
-    onPan: (nextSeconds) => updateViewPort(nextSeconds),
-    onZoomAt: zoomAt,
-    onZoomByFactor: zoomByFactor,
-    onPanByFraction: panByFraction,
+    onPan: (nextSeconds) => {
+        if (!plotReady.value) return
+        return updateViewPort(nextSeconds)
+    },
+    onZoomAt: (factor, anchorFraction) => {
+        if (!plotReady.value) return
+        return zoomAt(factor, anchorFraction)
+    },
+    onZoomByFactor: (factor) => {
+        if (!plotReady.value) return
+        return zoomByFactor(factor)
+    },
+    onPanByFraction: (fraction) => {
+        if (!plotReady.value) return
+        return panByFraction(fraction)
+    },
+    onViewportScaleChange: (isScaled) =>
+        containerRef.value?.applyViewportTouchAction(isScaled),
 })
 
 const { createContainer, initializeContainer } = usePlotContainer({
     containerRef,
     signalSourcesManager: props.signalSourcesManager,
     workerCallback: props.workerCallback,
+    onError: (error) => {
+        console.error('Plot observer failed', error)
+        plotReady.value = false
+        initError.value = formatPlotRuntimeError(error)
+    },
 })
 
 const { performanceMetricsRef, bindPerformanceMetrics } = usePerformanceMetricsBridge()
@@ -116,13 +140,27 @@ onMounted(async () => {
     rebuildAnnotations(container.eventMediator)
     bindInteractions()
 
-    if (!(await initializeContainer(element))) {
+    const initResult = await initializeContainer(element)
+    if (!initResult.ok) {
+        initError.value = formatPlotInitError(initResult.error)
+        console.error('Failed to initialize the plot', initResult.error)
         return
     }
 
+    plotReady.value = true
+    applyCurrentViewportScale()
     void syncViewPort()
     bindPerformanceMetrics(container.eventMediator)
 })
+
+function formatPlotInitError(error: PlotContainerInitError): string {
+    const detail = error.reason?.message ?? error.message
+    return `Unable to initialize the plot: ${detail}`
+}
+
+function formatPlotRuntimeError(error: Error): string {
+    return `Unable to update the plot: ${error.message}`
+}
 
 function handleSelectionPointerDown(event: PointerEvent) {
     if (isTextSelectionTarget(event.target)) return
@@ -141,13 +179,18 @@ function handleDoubleClickSelection(event: MouseEvent) {
         @pointerdown="handleSelectionPointerDown"
         @dblclick="handleDoubleClickSelection"
     >
-        <SettingsComponent :trees="settingsTrees" @update:choice="updateSettingChoice">
+        <p v-if="initError" class="plot__error" role="alert">{{ initError }}</p>
+        <SettingsComponent
+            v-if="initError === ''"
+            :trees="settingsTrees"
+            @update:choice="updateSettingChoice"
+        >
         </SettingsComponent>
         <AnnotationsComponent
-            v-if="showAnnotationsPanel"
+            v-if="showAnnotationsPanel && initError === ''"
             :annotations="annotationsTree"
         ></AnnotationsComponent>
-        <div class="plot__frame">
+        <div v-if="initError === ''" class="plot__frame">
             <ZoomToolbar
                 :can-zoom-in="canZoomIn"
                 :can-zoom-out="canZoomOut"
@@ -177,6 +220,7 @@ function handleDoubleClickSelection(event: MouseEvent) {
         </div>
         <p :id="zoomHelpId" class="plot__sr-only">{{ plotHelpText }}</p>
         <SliderComponent
+            v-if="initError === ''"
             :viewPortLowerBound="MIN_VIEW_PORT_START_SECONDS"
             :currentViewPort="{
                 currentPositionSeconds: viewPortRef.startSeconds,
@@ -188,7 +232,7 @@ function handleDoubleClickSelection(event: MouseEvent) {
         </SliderComponent>
         <MetricsComponent
             :metrics="performanceMetricsRef"
-            v-if="showMetricsPanel"
+            v-if="showMetricsPanel && initError === ''"
         ></MetricsComponent>
     </div>
 </template>
@@ -197,6 +241,15 @@ function handleDoubleClickSelection(event: MouseEvent) {
 .plot__container {
     display: flex;
     flex-direction: column;
+}
+
+.plot__error {
+    margin: 0;
+    padding: 12px;
+    border: 1px solid var(--ui-panel-border);
+    background: var(--ui-panel-bg);
+    color: var(--ui-text-primary);
+    font-family: var(--ui-font);
 }
 
 .plot__frame {

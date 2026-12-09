@@ -1,45 +1,29 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue';
-import { usePerformanceMetricsBridge } from '@/metricsComponent/presentation/utils/usePerformanceMetricsBridge';
-import MetricsComponent from '@/metricsComponent/presentation/MetricsComponent.vue';
-import { GridContainer } from '@/debugComponents/gridLayer/container/gridContainer';
+import { GridContainer } from '@/debugComponents/gridLayer/container/gridContainer'
+import DebugError from '@/debugComponents/shared/DebugError.vue'
+import { useDebugContainer } from '@/debugComponents/shared/useDebugContainer'
+import MetricsComponent from '@/metricsComponent/presentation/MetricsComponent.vue'
+import { usePerformanceMetricsBridge } from '@/metricsComponent/presentation/utils/usePerformanceMetricsBridge'
 
-const htmlContainerRef = ref<HTMLDivElement | null>(null)
+const { performanceMetricsRef, bindPerformanceMetrics } = usePerformanceMetricsBridge()
 
-const {
-    performanceMetricsRef,
-    bindPerformanceMetrics,
-} = usePerformanceMetricsBridge()
-let gridContainer: GridContainer | null = null
-
-
-onMounted(async () => {
-    if (!htmlContainerRef.value) {
-        return
-    }
-    gridContainer = new GridContainer()
-    await gridContainer.init(htmlContainerRef.value)
-
-    const eventMediator = gridContainer.eventMediator
-    bindPerformanceMetrics(eventMediator)
-})
-
-onBeforeUnmount(async () => {
-    await gridContainer?.destroy()
-})
-
+const { htmlContainerRef, initError } = useDebugContainer(
+    () => new GridContainer(),
+    (container) => bindPerformanceMetrics(container.eventMediator),
+)
 </script>
 
 <template>
-    <div ref="htmlContainerRef" class="canvas__container"></div>
-    <MetricsComponent :metrics="performanceMetricsRef"></MetricsComponent>
+    <DebugError :message="initError" />
+    <div v-if="initError === ''" ref="htmlContainerRef" class="canvas__container"></div>
+    <MetricsComponent
+        v-if="initError === ''"
+        :metrics="performanceMetricsRef"
+    ></MetricsComponent>
 </template>
 
-
 <style scoped>
-
 .canvas__container {
-    height : 200px;
+    height: 200px;
 }
-
 </style>

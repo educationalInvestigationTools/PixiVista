@@ -1,34 +1,54 @@
 <script setup lang="ts">
+import { useEventListener, useIntervalFn } from '@vueuse/core'
 import type { Point2D } from '@/core/types/point2D'
 import { ChangeAllCellsTextCommand } from '@/debugComponents/labelsLayer/application/commands/changeAllCellsTextCommand'
 import { ChangeCellTextCommand } from '@/debugComponents/labelsLayer/application/commands/changeCellTextCommand'
 import { LabelsContainer } from '@/debugComponents/labelsLayer/container/labelsContainer'
-import { generateRandomString } from '@/debugComponents/labelsLayer/utils/utils'
+import DebugError from '@/debugComponents/shared/DebugError.vue'
+import { generateRandomString } from '@/debugComponents/shared/randomString'
+import { useDebugContainer } from '@/debugComponents/shared/useDebugContainer'
 import { usePerformanceMetricsBridge } from '@/metricsComponent/presentation/utils/usePerformanceMetricsBridge'
-import { ref, onMounted, onBeforeUnmount } from 'vue'
-import MetricsComponent from '@/metricsComponent/presentation/MetricsComponent.vue';
+import MetricsComponent from '@/metricsComponent/presentation/MetricsComponent.vue'
+import { ref } from 'vue'
 
-
-
-
-const htmlContainerRef = ref<HTMLDivElement | null>(null)
-
-const {
-    performanceMetricsRef,
-    bindPerformanceMetrics,
-} = usePerformanceMetricsBridge()
-let labelsContainer: LabelsContainer | null = null
-
+const { performanceMetricsRef, bindPerformanceMetrics } = usePerformanceMetricsBridge()
 const toggleAllText = ref<boolean>(false)
 
+const { htmlContainerRef, containerRef, initError } = useDebugContainer(
+    () => new LabelsContainer(),
+    (container) => {
+        bindPerformanceMetrics(container.eventMediator)
+        startPeriodicUpdate()
+    },
+)
+
+const { resume: startPeriodicUpdate } = useIntervalFn(
+    () => {
+        if (toggleAllText.value) {
+            toggleChangeAllStrings()
+        }
+    },
+    200,
+    { immediate: false },
+)
+
+useEventListener(htmlContainerRef, 'pointerdown', handlePointerDown)
 
 function toggleChangeStringOnCell(posData: Point2D) {
     const randomString = generateRandomString(100, 200)
-    labelsContainer?.eventMediator.publish(new ChangeCellTextCommand(randomString, posData))
+    void containerRef.value?.eventMediator
+        .publish(new ChangeCellTextCommand(randomString, posData))
+        .catch((error) => {
+            console.error('Failed to publish a debug cell change', error)
+        })
 }
 
 function toggleChangeAllStrings() {
-    labelsContainer?.eventMediator.publish(new ChangeAllCellsTextCommand())
+    void containerRef.value?.eventMediator
+        .publish(new ChangeAllCellsTextCommand())
+        .catch((error) => {
+            console.error('Failed to publish a debug cell update', error)
+        })
 }
 
 function handlePointerDown(event: PointerEvent) {
@@ -45,47 +65,24 @@ function handlePointerDown(event: PointerEvent) {
 
     toggleChangeStringOnCell(positionData)
 }
-
-onMounted(async () => {
-    if (!htmlContainerRef.value) {
-        return
-    }
-    labelsContainer = new LabelsContainer()
-    await labelsContainer.init(
-        htmlContainerRef.value,
-    )
-    const eventMediator = labelsContainer.eventMediator
-    bindPerformanceMetrics(eventMediator)
-
-    htmlContainerRef.value.addEventListener('pointerdown', handlePointerDown)
-
-    setInterval(() => {
-        if (toggleAllText.value) {
-            toggleChangeAllStrings()
-        }
-    }, 200)
-
-})
-
-onBeforeUnmount(() => {
-    htmlContainerRef.value?.removeEventListener('pointerdown', handlePointerDown)
-})
-
-onBeforeUnmount(async () => {
-    await labelsContainer?.destroy()
-})
-
-
 </script>
 
 <template>
-    <input type="checkbox" :checked="toggleAllText" @change="(event) => {
-        const target = event.target as HTMLInputElement
-        toggleAllText = target.checked
-    }">
-    <div ref="htmlContainerRef" class="canvas__container"></div>
-    <MetricsComponent :metrics="performanceMetricsRef"></MetricsComponent>
-
+    <DebugError :message="initError" />
+    <input
+        v-if="initError === ''"
+        type="checkbox"
+        :checked="toggleAllText"
+        @change="(event) => {
+            const target = event.target as HTMLInputElement
+            toggleAllText = target.checked
+        }"
+    >
+    <div v-if="initError === ''" ref="htmlContainerRef" class="canvas__container"></div>
+    <MetricsComponent
+        v-if="initError === ''"
+        :metrics="performanceMetricsRef"
+    ></MetricsComponent>
 </template>
 
 <style scoped>

@@ -80,3 +80,12 @@ describe('PixiRenderer resolution scheduling', () => {
         expect(resize).toHaveBeenLastCalledWith(200, 100, expect.closeTo(10.24))
     })
 })
+
+describe('PixiRenderer lifecycle', () => {
+    it('rejects destroy before initialization', () => {
+        const { renderer } = createRenderer()
+
+        expect(() => renderer.destroy()).toThrow('before initialization')
+        expect(renderer.isInitialized).toBe(false)
+    })
+})

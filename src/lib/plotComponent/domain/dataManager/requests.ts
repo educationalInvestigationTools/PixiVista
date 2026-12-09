@@ -1,9 +1,20 @@
 import type { OneDimNormalizedSignal } from "@/plotComponent/application/types/oneDimNormalizedSignal"
 
+export type WorkerErrorData = {
+    name: string
+    message: string
+}
+
 export type ReceivedRequest = {
     type: 'ReceivedRequest'
     requestId: string
     signalsData: OneDimNormalizedSignal[]
+}
+
+export type ErrorResponse = {
+    type: 'ErrorResponse'
+    requestId: string | null
+    error: WorkerErrorData
 }
 
 export type FetchDataRequest = {
@@ -22,4 +33,4 @@ export type InitRequest = {
     data: string
 }
 
-export type WorkerRequest = ReceivedRequest | FetchDataRequest | InitRequest
+export type WorkerRequest = ReceivedRequest | ErrorResponse | FetchDataRequest | InitRequest

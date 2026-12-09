@@ -4,7 +4,11 @@ import {
     type ContainerConfiguration,
     type ContainerContext,
 } from '@/core/componentContainer'
-import { PAN_Y_CANVAS_TOUCH_ACTION } from '@/core/types/canvasTouchAction'
+import type { ObserverErrorHandler } from '@/core/observer'
+import {
+    PAN_Y_CANVAS_TOUCH_ACTION,
+    resolveViewportTouchAction,
+} from '@/core/types/canvasTouchAction'
 import {
     ChangeViewPortCommand,
     ChangeViewPortCommandEventLabel,
@@ -19,8 +23,18 @@ export class PlotComponentContainer extends ComponentContainer<ComponentLayerLog
     constructor(
         private readonly signalsSourceGroup: SignalSourceManager,
         private readonly workerCallback: () => Worker,
+        private readonly onObserverError: ObserverErrorHandler = (error) =>
+            console.error('Plot observer failed', error),
     ) {
         super()
+    }
+
+    applyViewportTouchAction(isScaled: boolean): void {
+        if (!this.isReady) {
+            return
+        }
+
+        this.setCanvasTouchAction(resolveViewportTouchAction(isScaled))
     }
 
     protected get canvasTouchAction(): CanvasTouchAction {
@@ -57,6 +71,7 @@ export class PlotComponentContainer extends ComponentContainer<ComponentLayerLog
                         plotState,
                         renderManager,
                         componentApi,
+                        this.onObserverError,
                     ),
                 ],
                 dispose: () => plotState.dispose(),

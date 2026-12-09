@@ -1,6 +1,17 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'vitest'
-import { ViewPort } from '../viewPort.ts'
+import { cloneViewPort, ViewPort } from '../viewPort.ts'
+
+describe('cloneViewPort', () => {
+    it('copies both fields without sharing the instance', () => {
+        const original = new ViewPort(3, 7)
+        const clone = cloneViewPort(original)
+
+        assert.notEqual(clone, original)
+        assert.equal(clone.startSeconds, 3)
+        assert.equal(clone.lengthSeconds, 7)
+    })
+})
 
 describe('ViewPort.equal', () => {
     it('rejects a start change from 0 to 10 at length 10 in either order', () => {

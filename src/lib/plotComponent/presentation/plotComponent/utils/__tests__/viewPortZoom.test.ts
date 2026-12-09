@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'vitest'
+import { ViewPort } from '@/plotComponent/application/types/viewPort'
 import {
     MAX_VIEW_PORT_LENGTH_SECONDS,
     MAX_WHEEL_ZOOM_FACTOR,
@@ -32,7 +33,7 @@ const CENTRE_FRACTION = 0.5
 const SECONDS_PRECISION = 1e-12
 
 function viewPort(startSeconds: number, lengthSeconds: number) {
-    return { startSeconds, lengthSeconds }
+    return new ViewPort(startSeconds, lengthSeconds)
 }
 
 function closeTo(actual: number, expected: number, precision = SECONDS_PRECISION) {

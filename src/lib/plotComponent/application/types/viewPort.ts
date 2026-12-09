@@ -1,5 +1,9 @@
 const VIEWPORT_EQUALITY_TOLERANCE_SECONDS = 1e-10
 
+export function cloneViewPort(viewPort: ViewPort): ViewPort {
+    return new ViewPort(viewPort.startSeconds, viewPort.lengthSeconds)
+}
+
 export class ViewPort {
     startSeconds: number
     lengthSeconds: number

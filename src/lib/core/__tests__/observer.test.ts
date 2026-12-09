@@ -1,18 +1,25 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { Observer } from '@/core/observer'
+import { Observer, ObserverNotStartedError } from '@/core/observer'
 
 class TestObserver extends Observer<number> {
     value = 0
     updates: number[] = []
     updateImpl: () => Promise<void> = async () => {}
+    readonly errorHandler: ReturnType<typeof vi.fn>
 
-    constructor(refreshIntervalMs = 1000) {
-        super(
-            (left, right) => left === right,
-            (value) => value,
-            () => this.value,
+    constructor(refreshIntervalMs = 1000, onError = vi.fn()) {
+        super({
+            areEqual: (left, right) => left === right,
+            clone: (value) => value,
+            currentValue: () => this.value,
             refreshIntervalMs,
-        )
+            onError,
+        })
+        this.errorHandler = onError
+    }
+
+    get active(): boolean {
+        return this.isActive
     }
 
     update(value: number): Promise<void> {
@@ -67,9 +74,8 @@ describe('Observer scheduling', () => {
         await observer.destroy()
     })
 
-    it('stops the chain after an unexpected update failure', async () => {
+    it('stops the chain and reports an unexpected update failure once', async () => {
         const error = new Error('boom')
-        const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
         const observer = new TestObserver(10)
         observer.updateImpl = async () => {
             throw error
@@ -77,7 +83,8 @@ describe('Observer scheduling', () => {
 
         await observer.init()
 
-        expect(errorSpy).toHaveBeenCalledTimes(1)
+        expect(observer.errorHandler).toHaveBeenCalledTimes(1)
+        expect(observer.errorHandler).toHaveBeenCalledWith(error)
         expect(vi.getTimerCount()).toBe(0)
 
         observer.value = 2
@@ -101,13 +108,29 @@ describe('Observer scheduling', () => {
         expect(() => new TestObserver(Number.NaN)).toThrow(RangeError)
     })
 
-    it('does not update after destroy when refreshNow is called', async () => {
+    it('rejects refreshNow before init and after destroy', async () => {
         const observer = new TestObserver(1000)
+
+        await expect(observer.refreshNow()).rejects.toBeInstanceOf(ObserverNotStartedError)
+
         await observer.init()
         await observer.destroy()
         const updatesBefore = observer.updates.length
 
-        await observer.refreshNow()
+        await expect(observer.refreshNow()).rejects.toBeInstanceOf(ObserverNotStartedError)
         expect(observer.updates).toHaveLength(updatesBefore)
+        expect(observer.active).toBe(false)
+    })
+
+    it('joins concurrent destroy calls', async () => {
+        const observer = new TestObserver(1000)
+        await observer.init()
+
+        const first = observer.destroy()
+        const second = observer.destroy()
+
+        expect(first).toBe(second)
+        await first
+        expect(observer.active).toBe(false)
     })
 })

@@ -1,6 +1,9 @@
 import type { SignalSource, SignalSourceManager, ViewPort } from "@/index"
 import type { OneDimNormalizedSignal } from "@/plotComponent/application/types/oneDimNormalizedSignal"
-import type { DataManager } from "@/plotComponent/domain/dataManager/dataManager"
+import {
+    UnknownSignalLabelError,
+    type DataManager,
+} from "@/plotComponent/domain/dataManager/dataManager"
 import { Envelope } from "@/plotComponent/utils/envelope"
 import { largestTriangleThreeBuckets } from "@/plotComponent/utils/lttb"
 
@@ -31,7 +34,11 @@ export class DataManagerNaive implements DataManager {
         viewPort: ViewPort,
         expectedWidth: number,
     ): Promise<OneDimNormalizedSignal> {
-        const signalSource = this.signalSources.get(label)!
+        const signalSource = this.signalSources.get(label)
+        if (signalSource === undefined) {
+            throw new UnknownSignalLabelError(label)
+        }
+
         const data = await signalSource.read(viewPort)
         const dataToUse = largestTriangleThreeBuckets(data, expectedWidth)
 

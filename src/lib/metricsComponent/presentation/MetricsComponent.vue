@@ -48,6 +48,10 @@ function formatSizeInfo(metrics: PerformanceMetrics) {
     return `Resolution ${Math.round(metrics.sizeData.width)} x ${Math.round(metrics.sizeData.height)}, DPR ${metrics.resolution.toFixed(2)}`
 }
 
+function formatMetricsError(error: Error): string {
+    return `Metrics unavailable: ${error.message}`
+}
+
 const metricsReadout = computed(() => {
     if (initError.value !== '') {
         return initError.value
@@ -82,6 +86,10 @@ onMounted(async () => {
             chartIntervalMs: props.chartIntervalMs,
             displayIntervalMs: props.displayIntervalMs,
             onDisplay: displayMetrics,
+            onError: (error) => {
+                console.error('Metrics observer failed', error)
+                initError.value = formatMetricsError(error)
+            },
             initialMetrics: props.metrics,
         })
         metricsContainer = container

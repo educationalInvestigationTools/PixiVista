@@ -7,6 +7,20 @@ export class DataManagerTerminatedError extends Error {
     }
 }
 
+export class DataManagerWorkerError extends Error {
+    constructor(message: string, options?: ErrorOptions) {
+        super(message, options)
+        this.name = 'DataManagerWorkerError'
+    }
+}
+
+export class UnknownSignalLabelError extends Error {
+    constructor(readonly label: string) {
+        super(`Unknown signal label: ${label}`)
+        this.name = 'UnknownSignalLabelError'
+    }
+}
+
 export abstract class DataManager {
     abstract fetchData(
         labels: string[],

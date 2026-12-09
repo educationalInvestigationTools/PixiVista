@@ -1,6 +1,6 @@
 import { ComponentContainer } from '@/core/componentContainer'
 import { GridLayerApi } from '@/debugComponents/gridLayer/domain/gridLayerApi'
-import { generateRandomString } from '@/debugComponents/labelsLayer/utils/utils'
+import { generateRandomString } from '@/debugComponents/shared/randomString'
 import { GridLayer } from '@/infrastructure/rendering/gridLayer/gridLayer'
 
 export class GridContainer extends ComponentContainer<GridLayerApi> {

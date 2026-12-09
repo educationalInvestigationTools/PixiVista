@@ -1,6 +1,5 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest'
-import { DestroyCommandEventLabel } from '@/application/commands/destroyCommand'
 import {
     ComponentContainer,
     ContainerDestroyedDuringInitError,
@@ -36,9 +35,12 @@ class TestLayer extends RenderLayer<LayoutDesign> {
 
 class TestContainer extends ComponentContainer<ComponentApi> {
     readonly layer = new TestLayer()
+    readonly layerDestroy = vi.spyOn(this.layer, 'destroy').mockImplementation(() => {})
     readonly renderManagerInit = vi.fn(async (_layer: RenderLayer<LayoutDesign>) => {})
-    readonly renderManager = {
+    readonly renderManagerDestroy = vi.fn(async () => {})
+    readonly renderManagerMock = {
         init: this.renderManagerInit,
+        destroy: this.renderManagerDestroy,
         expectedWidth: 100,
     } as unknown as RenderManager
     readonly observer: ObserverLifecycle = {
@@ -50,11 +52,13 @@ class TestContainer extends ComponentContainer<ComponentApi> {
     touchAction: CanvasTouchAction | undefined
 
     protected createRenderManager(_htmlElement: HTMLElement): RenderManager {
-        return this.renderManager
+        return this.renderManagerMock
     }
 
+    readonly apiStart = vi.fn()
+
     protected createComponentApi(): ComponentApi {
-        return { Component: this.layer }
+        return { Component: this.layer, start: this.apiStart }
     }
 
     protected configure(
@@ -66,6 +70,10 @@ class TestContainer extends ComponentContainer<ComponentApi> {
 
     protected get canvasTouchAction(): CanvasTouchAction | undefined {
         return this.touchAction
+    }
+
+    updateTouchAction(action: CanvasTouchAction): void {
+        this.setCanvasTouchAction(action)
     }
 }
 
@@ -84,8 +92,9 @@ describe('ComponentContainer', () => {
 
         expect(container.renderManagerInit).toHaveBeenCalledTimes(1)
         expect(container.renderManagerInit).toHaveBeenCalledWith(container.layer)
+        expect(container.apiStart).toHaveBeenCalledTimes(1)
         expect(container.context?.componentApi.Component).toBe(container.layer)
-        expect(container.context?.renderManager).toBe(container.renderManager)
+        expect(container.context?.renderManager).toBe(container.renderManagerMock)
         expect(container.observer.init).toHaveBeenCalledTimes(1)
     })
 
@@ -97,6 +106,17 @@ describe('ComponentContainer', () => {
         await container.init(element)
 
         expect(element.querySelector('canvas')?.style.touchAction).toBe('pan-y')
+    })
+
+    it('updates the canvas touch action after initialization', async () => {
+        const container = new TestContainer()
+        const element = createElementWithCanvas()
+
+        await container.init(element)
+        container.updateTouchAction('auto')
+
+        expect(element.querySelector('canvas')?.style.touchAction).toBe('auto')
+        await container.destroy()
     })
 
     it('does not require a canvas when no touch action is configured', async () => {
@@ -111,20 +131,25 @@ describe('ComponentContainer', () => {
     it('fails when a touch action is configured but no canvas was appended', async () => {
         const container = new TestContainer()
         container.touchAction = 'pan-y'
-        const destroyHandler = vi.fn(async () => {})
-        container.eventMediator.addHandler(DestroyCommandEventLabel, destroyHandler)
 
         await expect(container.init(document.createElement('div'))).rejects.toThrow(
             'ComponentContainer expected the RenderManager to append a canvas',
         )
-        expect(destroyHandler).toHaveBeenCalledTimes(1)
+        expect(container.renderManagerDestroy).toHaveBeenCalledTimes(1)
+        expect(container.layerDestroy).toHaveBeenCalledTimes(1)
     })
 
-    it('stops observers, disposes collaborators and destroys the renderer in order', async () => {
+    it('stops observers, disposes collaborators and destroys the layer and renderer in order', async () => {
         const order: string[] = []
         const container = new TestContainer()
         container.observer.destroy = vi.fn(async () => {
             order.push('observer')
+        })
+        container.layerDestroy.mockImplementation(() => {
+            order.push('layer')
+        })
+        container.renderManagerDestroy.mockImplementation(async () => {
+            order.push('renderer')
         })
         container.configuration = {
             observers: [container.observer],
@@ -132,30 +157,26 @@ describe('ComponentContainer', () => {
                 order.push('dispose')
             },
         }
-        container.eventMediator.addHandler(DestroyCommandEventLabel, async () => {
-            order.push('renderer')
-        })
 
         await container.init(createElementWithCanvas())
         await container.destroy()
 
-        expect(order).toEqual(['observer', 'dispose', 'renderer'])
+        expect(order).toEqual(['observer', 'dispose', 'layer', 'renderer'])
     })
 
     it('destroys only once and ignores destroy before init', async () => {
         const container = new TestContainer()
-        const destroyHandler = vi.fn(async () => {})
-        container.eventMediator.addHandler(DestroyCommandEventLabel, destroyHandler)
 
         await container.destroy()
-        expect(destroyHandler).not.toHaveBeenCalled()
+        expect(container.renderManagerDestroy).not.toHaveBeenCalled()
 
         await container.init(createElementWithCanvas())
         await container.destroy()
         await container.destroy()
 
         expect(container.observer.destroy).toHaveBeenCalledTimes(1)
-        expect(destroyHandler).toHaveBeenCalledTimes(1)
+        expect(container.layerDestroy).toHaveBeenCalledTimes(1)
+        expect(container.renderManagerDestroy).toHaveBeenCalledTimes(1)
     })
 
     it('joins concurrent destroy calls', async () => {
@@ -167,8 +188,6 @@ describe('ComponentContainer', () => {
                     resolveObserverDestroy = resolve
                 }),
         )
-        const destroyHandler = vi.fn(async () => {})
-        container.eventMediator.addHandler(DestroyCommandEventLabel, destroyHandler)
 
         await container.init(createElementWithCanvas())
 
@@ -176,13 +195,14 @@ describe('ComponentContainer', () => {
         const second = container.destroy()
 
         expect(container.observer.destroy).toHaveBeenCalledTimes(1)
-        expect(destroyHandler).not.toHaveBeenCalled()
+        expect(container.renderManagerDestroy).not.toHaveBeenCalled()
 
         resolveObserverDestroy()
         await Promise.all([first, second])
 
         expect(container.observer.destroy).toHaveBeenCalledTimes(1)
-        expect(destroyHandler).toHaveBeenCalledTimes(1)
+        expect(container.layerDestroy).toHaveBeenCalledTimes(1)
+        expect(container.renderManagerDestroy).toHaveBeenCalledTimes(1)
     })
 
     it('rejects a second init', async () => {
@@ -218,8 +238,6 @@ describe('ComponentContainer', () => {
                     resolveRendererInit = resolve
                 }),
         )
-        const destroyHandler = vi.fn(async () => {})
-        container.eventMediator.addHandler(DestroyCommandEventLabel, destroyHandler)
 
         const initResult = container.init(createElementWithCanvas()).then(
             () => null,
@@ -236,7 +254,8 @@ describe('ComponentContainer', () => {
 
         expect(container.context).toBeNull()
         expect(container.observer.init).not.toHaveBeenCalled()
-        expect(destroyHandler).toHaveBeenCalledTimes(1)
+        expect(container.layerDestroy).toHaveBeenCalledTimes(1)
+        expect(container.renderManagerDestroy).toHaveBeenCalledTimes(1)
     })
 
     it('honors a destroy request after configure and disposes its collaborators', async () => {
@@ -273,6 +292,8 @@ describe('ComponentContainer', () => {
         expect(container.observer.init).not.toHaveBeenCalled()
         expect(container.observer.destroy).toHaveBeenCalledTimes(1)
         expect(container.disposeSpy).toHaveBeenCalledTimes(1)
+        expect(container.layerDestroy).toHaveBeenCalledTimes(1)
+        expect(container.renderManagerDestroy).toHaveBeenCalledTimes(1)
     })
 
     it('honors a destroy request during observer init', async () => {
@@ -285,8 +306,6 @@ describe('ComponentContainer', () => {
                 }),
         )
         container.configuration = { observers: [container.observer] }
-        const destroyHandler = vi.fn(async () => {})
-        container.eventMediator.addHandler(DestroyCommandEventLabel, destroyHandler)
 
         const initResult = container.init(createElementWithCanvas()).then(
             () => null,
@@ -301,7 +320,8 @@ describe('ComponentContainer', () => {
         await destroyPromise
 
         expect(container.observer.destroy).toHaveBeenCalledTimes(1)
-        expect(destroyHandler).toHaveBeenCalledTimes(1)
+        expect(container.layerDestroy).toHaveBeenCalledTimes(1)
+        expect(container.renderManagerDestroy).toHaveBeenCalledTimes(1)
     })
 
     it('rethrows cleanup failures from a destroy request without wrapping them', async () => {
@@ -338,6 +358,8 @@ describe('ComponentContainer', () => {
         expect(initError).not.toBeInstanceOf(AggregateError)
         expect((initError as Error).message).toBe('cleanup failed')
         expect((destroyError as Error).message).toBe('cleanup failed')
+        expect(container.layerDestroy).toHaveBeenCalledTimes(1)
+        expect(container.renderManagerDestroy).toHaveBeenCalledTimes(1)
     })
 
     it('settles a pending destroy when init fails', async () => {
@@ -362,6 +384,7 @@ describe('ComponentContainer', () => {
         expect(error).toBeInstanceOf(Error)
         expect((error as Error).message).toBe('renderer failed')
         await destroyPromise
+        expect(container.renderManagerDestroy).toHaveBeenCalledTimes(1)
     })
 
     it('joins concurrent destroy calls while init is in flight', async () => {
@@ -387,18 +410,58 @@ describe('ComponentContainer', () => {
         await Promise.all([firstDestroy, secondDestroy])
     })
 
-    it('does not configure when renderer init fails', async () => {
+    it('destroys the renderer and component layer when renderer init fails', async () => {
         const container = new TestContainer()
         container.renderManagerInit.mockRejectedValueOnce(new Error('renderer failed'))
-        const destroyHandler = vi.fn(async () => {})
-        container.eventMediator.addHandler(DestroyCommandEventLabel, destroyHandler)
 
         await expect(container.init(createElementWithCanvas())).rejects.toThrow(
             'renderer failed',
         )
         expect(container.context).toBeNull()
-        expect(destroyHandler).not.toHaveBeenCalled()
+        expect(container.layerDestroy).toHaveBeenCalledTimes(1)
+        expect(container.renderManagerDestroy).toHaveBeenCalledTimes(1)
         expect(container.observer.init).not.toHaveBeenCalled()
+    })
+
+    it('destroys the renderer when the component API cannot be created', async () => {
+        class FailingApiContainer extends TestContainer {
+            protected createComponentApi(): ComponentApi {
+                throw new Error('api failed')
+            }
+        }
+        const container = new FailingApiContainer()
+
+        await expect(container.init(createElementWithCanvas())).rejects.toThrow('api failed')
+        expect(container.renderManagerDestroy).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps destroying the renderer when the component layer destroy fails', async () => {
+        const container = new TestContainer()
+        container.layerDestroy.mockImplementation(() => {
+            throw new Error('layer destroy failed')
+        })
+
+        await container.init(createElementWithCanvas())
+
+        const error = await container.destroy().then(
+            () => null,
+            (reason: unknown) => reason,
+        )
+
+        expect((error as Error).message).toBe('layer destroy failed')
+        expect(container.renderManagerDestroy).toHaveBeenCalledTimes(1)
+    })
+
+    it('clears the mediator handlers after destroy', async () => {
+        const container = new TestContainer()
+        const handler = vi.fn(async () => {})
+        container.eventMediator.addHandler('test', handler)
+
+        await container.init(createElementWithCanvas())
+        await container.destroy()
+        await container.eventMediator.publish({ eventLabel: 'test' })
+
+        expect(handler).not.toHaveBeenCalled()
     })
 
     it('preserves initialization and cleanup failures', async () => {
@@ -408,9 +471,7 @@ describe('ComponentContainer', () => {
             }
         }
         const container = new FailingContainer()
-        container.eventMediator.addHandler(DestroyCommandEventLabel, async () => {
-            throw new Error('cleanup failed')
-        })
+        container.renderManagerDestroy.mockRejectedValueOnce(new Error('cleanup failed'))
 
         const error = await container.init(createElementWithCanvas()).then(
             () => null,
@@ -424,7 +485,7 @@ describe('ComponentContainer', () => {
         expect(messages).toEqual(['configure failed', 'cleanup failed'])
     })
 
-    it('stops all observers and destroys the renderer when an observer init fails', async () => {
+    it('stops all observers and destroys the collaborators when an observer init fails', async () => {
         const container = new TestContainer()
         const secondObserver: ObserverLifecycle = {
             init: vi.fn(async () => {}),
@@ -436,8 +497,6 @@ describe('ComponentContainer', () => {
         container.configuration = {
             observers: [container.observer, secondObserver],
         }
-        const destroyHandler = vi.fn(async () => {})
-        container.eventMediator.addHandler(DestroyCommandEventLabel, destroyHandler)
 
         await expect(container.init(createElementWithCanvas())).rejects.toThrow(
             'observer init failed',
@@ -446,10 +505,11 @@ describe('ComponentContainer', () => {
         expect(secondObserver.init).not.toHaveBeenCalled()
         expect(container.observer.destroy).toHaveBeenCalledTimes(1)
         expect(secondObserver.destroy).toHaveBeenCalledTimes(1)
-        expect(destroyHandler).toHaveBeenCalledTimes(1)
+        expect(container.layerDestroy).toHaveBeenCalledTimes(1)
+        expect(container.renderManagerDestroy).toHaveBeenCalledTimes(1)
     })
 
-    it('keeps stopping observers and destroys the renderer when an observer destroy fails', async () => {
+    it('keeps stopping observers and destroys the collaborators when an observer destroy fails', async () => {
         const container = new TestContainer()
         const secondObserver: ObserverLifecycle = {
             init: vi.fn(async () => {}),
@@ -461,15 +521,14 @@ describe('ComponentContainer', () => {
         container.configuration = {
             observers: [container.observer, secondObserver],
         }
-        const destroyHandler = vi.fn(async () => {})
-        container.eventMediator.addHandler(DestroyCommandEventLabel, destroyHandler)
 
         await container.init(createElementWithCanvas())
 
         await expect(container.destroy()).rejects.toThrow('observer destroy failed')
 
         expect(secondObserver.destroy).toHaveBeenCalledTimes(1)
-        expect(destroyHandler).toHaveBeenCalledTimes(1)
+        expect(container.layerDestroy).toHaveBeenCalledTimes(1)
+        expect(container.renderManagerDestroy).toHaveBeenCalledTimes(1)
     })
 
     it('aggregates multiple cleanup failures', async () => {
@@ -477,15 +536,16 @@ describe('ComponentContainer', () => {
         container.observer.destroy = vi.fn(async () => {
             throw new Error('observer destroy failed')
         })
+        container.layerDestroy.mockImplementation(() => {
+            throw new Error('layer destroy failed')
+        })
+        container.renderManagerDestroy.mockRejectedValueOnce(new Error('renderer destroy failed'))
         container.configuration = {
             observers: [container.observer],
             dispose: async () => {
                 throw new Error('dispose failed')
             },
         }
-        container.eventMediator.addHandler(DestroyCommandEventLabel, async () => {
-            throw new Error('renderer destroy failed')
-        })
 
         await container.init(createElementWithCanvas())
 
@@ -501,6 +561,7 @@ describe('ComponentContainer', () => {
         expect(messages).toEqual([
             'observer destroy failed',
             'dispose failed',
+            'layer destroy failed',
             'renderer destroy failed',
         ])
     })

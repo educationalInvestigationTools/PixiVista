@@ -16,6 +16,7 @@ type UsePlotInteractionsOptions = {
     onZoomAt: (factor: number, anchorFraction: number) => void | Promise<void>
     onZoomByFactor: PlotInteractionCallback
     onPanByFraction: PlotInteractionCallback
+    onViewportScaleChange: (isScaled: boolean) => void
 }
 
 export function usePlotInteractions({
@@ -25,8 +26,10 @@ export function usePlotInteractions({
     onZoomAt,
     onZoomByFactor,
     onPanByFraction,
+    onViewportScaleChange,
 }: UsePlotInteractionsOptions) {
     const touchStartAbort = new AbortController()
+    const { applyCurrentViewportScale } = useViewportTouchAction(onViewportScaleChange)
 
     function handleTouchStart(event: TouchEvent) {
         if (event.touches.length > 1 && !isScaledViewport()) {
@@ -42,8 +45,6 @@ export function usePlotInteractions({
             passive: false,
             signal: touchStartAbort.signal,
         })
-
-        useViewportTouchAction(htmlContainerRef)
 
         useWheelForZoom(htmlContainerRef, (factor, anchorFraction) => {
             void onZoomAt(factor, anchorFraction)
@@ -79,5 +80,6 @@ export function usePlotInteractions({
 
     return {
         bindInteractions,
+        applyCurrentViewportScale,
     }
 }

@@ -1,4 +1,4 @@
-import { Observer } from '@/core/observer'
+import { Observer, type ObserverErrorHandler } from '@/core/observer'
 import type { MetricsComponentApi } from '@/metricsComponent/domain/metricsComponentApi'
 import {
     DEFAULT_METRICS_CHART_INTERVAL_MS,
@@ -18,18 +18,20 @@ export class MetricsObserver extends Observer<MetricsTimeStamp> {
     constructor(
         state: MetricsState,
         componentApi: MetricsComponentApi,
+        onError: ObserverErrorHandler,
         chartIntervalMs: number = DEFAULT_METRICS_CHART_INTERVAL_MS,
         readoutIntervalMs: number = DEFAULT_METRICS_DISPLAY_INTERVAL_MS,
         onDisplayed?: () => void,
     ) {
-        super(
+        super({
             areEqual,
             clone,
-            () => {
+            currentValue: () => {
                 return { timeStampMs: state.TimeStampMs }
             },
-            chartIntervalMs,
-        )
+            onError,
+            refreshIntervalMs: chartIntervalMs,
+        })
         this.componentApi = componentApi
         this.state = state
         this.readoutIntervalMs = readoutIntervalMs

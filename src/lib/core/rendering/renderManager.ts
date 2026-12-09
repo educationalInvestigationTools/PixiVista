@@ -1,8 +1,4 @@
 import { GetPerformanceMetrics } from '@/application/querys/getPerformanceMetrics'
-import {
-    DestroyCommandEventLabel,
-    type DestroyCommand,
-} from '@/application/commands/destroyCommand'
 import type { LayoutDesign } from '@/core/rendering/layoutDesign'
 import type { RenderLayer } from '@/core/rendering/renderLayer'
 import { PixiRenderer } from '@/core/rendering/pixiRenderer'
@@ -30,10 +26,11 @@ export type { RenderManagerOptions } from '@/core/rendering/renderManagerOptions
 export class RenderManager {
     private pixiRenderer: PixiRenderer
     private eventMediator: EventMediator
+    private readonly canvas: HTMLCanvasElement
     private readonly maxFps: number | undefined
     private readonly publishMetrics: boolean
+    private metricsPublishFailureReported = false
     private destroyed = false
-    private pixiInitialized = false
 
     constructor(
         htmlElement: HTMLElement,
@@ -42,15 +39,12 @@ export class RenderManager {
     ) {
         this.maxFps = normalizeMaxFps(options.maxFps)
         this.publishMetrics = options.publishMetrics ?? true
-        const canvas = document.createElement('canvas')
-        canvas.style.height = '100%'
-        canvas.style.width = '100%'
-        htmlElement.appendChild(canvas)
-        this.pixiRenderer = new PixiRenderer(canvas)
+        this.canvas = document.createElement('canvas')
+        this.canvas.style.height = '100%'
+        this.canvas.style.width = '100%'
+        htmlElement.appendChild(this.canvas)
+        this.pixiRenderer = new PixiRenderer(this.canvas)
         this.eventMediator = eventMediator
-        this.eventMediator.addHandler<DestroyCommand>(DestroyCommandEventLabel, async () =>
-            this.destroy(),
-        )
         this.eventMediator.addHandler<ChangeCanvasResolutionCommand>(
             ChangeCanvasResolutionCommandLabel,
             async (command) => {
@@ -59,12 +53,34 @@ export class RenderManager {
             },
         )
     }
+
     async init(componentRenderLayer: RenderLayer<LayoutDesign>) {
         if (this.destroyed) {
             throw new Error('RenderManager cannot be initialized after destroy')
         }
+
+        try {
+            await this.initRenderer(componentRenderLayer)
+        } catch (error) {
+            const initError = error instanceof Error ? error : new Error(String(error))
+            try {
+                this.destroy()
+            } catch (cleanupError) {
+                const cleanupFailure =
+                    cleanupError instanceof Error
+                        ? cleanupError
+                        : new Error(String(cleanupError))
+                throw new AggregateError(
+                    [initError, cleanupFailure],
+                    'RenderManager initialization failed and cleanup also failed',
+                )
+            }
+            throw initError
+        }
+    }
+
+    private async initRenderer(componentRenderLayer: RenderLayer<LayoutDesign>) {
         await this.pixiRenderer.init()
-        this.pixiInitialized = true
         if (this.destroyed) {
             this.pixiRenderer.destroy()
             return
@@ -130,7 +146,15 @@ export class RenderManager {
                         resolution: this.pixiRenderer.resolution,
                         observedAt: new Date(),
                     }
-                    this.eventMediator.publish(new GetPerformanceMetrics(performanceMetrics))
+                    void this.eventMediator
+                        .publish(new GetPerformanceMetrics(performanceMetrics))
+                        .catch((error: unknown) => {
+                            if (this.metricsPublishFailureReported) {
+                                return
+                            }
+                            this.metricsPublishFailureReported = true
+                            console.error('Failed to publish performance metrics', error)
+                        })
                 },
                 undefined,
                 UPDATE_PRIORITY.UTILITY,
@@ -143,8 +167,12 @@ export class RenderManager {
             return
         }
         this.destroyed = true
-        if (this.pixiInitialized) {
-            this.pixiRenderer.destroy()
+        try {
+            if (this.pixiRenderer.isInitialized) {
+                this.pixiRenderer.destroy()
+            }
+        } finally {
+            this.canvas.remove()
         }
     }
 

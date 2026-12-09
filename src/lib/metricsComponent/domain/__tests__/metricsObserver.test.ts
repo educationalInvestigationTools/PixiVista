@@ -18,15 +18,17 @@ function buildObserver(chartIntervalMs?: number, readoutIntervalMs?: number) {
     state.pushSample(buildSample(1_000))
     const updateCharts = vi.fn()
     const onDisplayed = vi.fn()
+    const onError = vi.fn()
     const componentApi = { updateCharts } as unknown as MetricsComponentApi
     const observer = new MetricsObserver(
         state,
         componentApi,
+        onError,
         chartIntervalMs,
         readoutIntervalMs,
         onDisplayed,
     )
-    return { observer, updateCharts, onDisplayed, state }
+    return { observer, updateCharts, onDisplayed, onError, state }
 }
 
 beforeEach(() => {

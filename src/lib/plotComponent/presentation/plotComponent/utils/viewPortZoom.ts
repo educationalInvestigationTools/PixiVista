@@ -1,10 +1,17 @@
-import type { ViewPort } from '@/plotComponent/application/types/viewPort'
+import { ViewPort } from '@/plotComponent/application/types/viewPort'
+import {
+    INITIAL_VIEW_PORT_LENGTH_SECONDS,
+    INITIAL_VIEW_PORT_START_SECONDS,
+} from '@/plotComponent/domain/initialViewPort'
+
+export {
+    INITIAL_VIEW_PORT_LENGTH_SECONDS,
+    INITIAL_VIEW_PORT_START_SECONDS,
+} from '@/plotComponent/domain/initialViewPort'
 
 export const MIN_VIEW_PORT_LENGTH_SECONDS = 0.5
 export const MAX_VIEW_PORT_LENGTH_SECONDS = 60
-export const MIN_VIEW_PORT_START_SECONDS = 0
-export const INITIAL_VIEW_PORT_START_SECONDS = MIN_VIEW_PORT_START_SECONDS
-export const INITIAL_VIEW_PORT_LENGTH_SECONDS = 10
+export const MIN_VIEW_PORT_START_SECONDS = INITIAL_VIEW_PORT_START_SECONDS
 export const VIEW_PORT_TOLERANCE_SECONDS = 1e-6
 export const MIN_ANCHOR_FRACTION = 0
 export const MAX_ANCHOR_FRACTION = 1
@@ -95,7 +102,7 @@ export function clampViewPort(viewPort: ViewPort, durationSeconds: number): View
         maximumStartSeconds(durationSeconds, lengthSeconds),
     )
 
-    return { startSeconds, lengthSeconds }
+    return new ViewPort(startSeconds, lengthSeconds)
 }
 
 export function zoomViewPortAt(
@@ -117,7 +124,7 @@ export function zoomViewPortAt(
         maximumStartSeconds(durationSeconds, lengthSeconds),
     )
 
-    return { startSeconds, lengthSeconds }
+    return new ViewPort(startSeconds, lengthSeconds)
 }
 
 export function zoomViewPortAtCentre(

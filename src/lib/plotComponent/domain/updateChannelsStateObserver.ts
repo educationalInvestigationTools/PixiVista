@@ -1,4 +1,4 @@
-import { Observer } from '@/core/observer'
+import { Observer, type ObserverErrorHandler } from '@/core/observer'
 import type { RenderManager } from '@/core/rendering/renderManager'
 import type { OneDimNormalizedSignal } from '@/plotComponent/application/types/oneDimNormalizedSignal'
 import type { ComponentLayerLogicApi } from '@/plotComponent/domain/plotComponentLayerApi'
@@ -13,17 +13,19 @@ export class UpdateChannelsStateObserver extends Observer<RenderDependencies> {
         plotState: PlotState,
         renderManager: RenderManager,
         componentApi: ComponentLayerLogicApi,
+        onError: ObserverErrorHandler,
     ) {
-        super(
-            RenderDependencies.equal,
-            RenderDependencies.clone,
-            () =>
+        super({
+            areEqual: RenderDependencies.equal,
+            clone: RenderDependencies.clone,
+            currentValue: () =>
                 new RenderDependencies(
                     plotState.ViewPort,
                     componentApi.VisibleChannels,
                     renderManager.expectedWidth,
                 ),
-        )
+            onError,
+        })
         this.plotState = plotState
         this.componentApi = componentApi
     }
@@ -41,7 +43,7 @@ export class UpdateChannelsStateObserver extends Observer<RenderDependencies> {
             viewPort,
             expectedWidth,
         )
-        if (this.isDisposed) {
+        if (!this.isActive) {
             return
         }
         await this.componentApi.updateSignalData(updatedData)

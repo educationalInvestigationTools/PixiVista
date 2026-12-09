@@ -22,6 +22,10 @@ export class EventMediator {
         this.handlers.get(eventLabel)?.push(closure)
     }
 
+    clear() {
+        this.handlers.clear()
+    }
+
     async publish(event: EventToMediate) {
         const handlers = this.handlers.get(event.eventLabel)
         if (handlers !== undefined) {

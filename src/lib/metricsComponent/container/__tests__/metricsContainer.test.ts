@@ -1,6 +1,5 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DestroyCommandEventLabel } from '@/application/commands/destroyCommand'
 import type { PerformanceMetrics } from '@/core/types/performanceMetrics'
 import { AddPerformanceMetricsCommand } from '@/metricsComponent/application/commands/addPerformanceMetricsCommand'
 import { MetricsContainer } from '@/metricsComponent/container/metricsContainer'
@@ -8,8 +7,6 @@ import {
     MetricsChartIntervalError,
     MetricsDisplayIntervalError,
 } from '@/metricsComponent/domain/metricsDisplay'
-import type { EventMediator } from '@/utils/eventMediator'
-
 const mocks = vi.hoisted(() => ({
     renderManagerInit: vi.fn(async () => {}),
     renderManagerDestroy: vi.fn(),
@@ -22,10 +19,6 @@ vi.mock('@/core/rendering/renderManager', () => ({
     RenderManager: class {
         constructor(...args: unknown[]) {
             mocks.renderManagerCtor(...args)
-            const mediator = args[1] as EventMediator
-            mediator.addHandler(DestroyCommandEventLabel, async () => {
-                mocks.renderManagerDestroy()
-            })
         }
         init = mocks.renderManagerInit
         destroy = mocks.renderManagerDestroy
@@ -34,14 +27,8 @@ vi.mock('@/core/rendering/renderManager', () => ({
 
 vi.mock('@/metricsComponent/domain/metricsComponentApi', () => ({
     MetricsComponentApi: class {
-        Component = {}
+        Component = { destroy: mocks.componentDestroy }
         updateCharts = mocks.updateCharts
-
-        constructor(mediator: EventMediator) {
-            mediator.addHandler(DestroyCommandEventLabel, async () => {
-                mocks.componentDestroy()
-            })
-        }
     },
 }))
 
@@ -81,6 +68,7 @@ describe('MetricsContainer lifecycle', () => {
         const container = new MetricsContainer({
             displayIntervalMs: 1000,
             onDisplay,
+            onError: vi.fn(),
             initialMetrics: initial,
         })
 
@@ -122,7 +110,11 @@ describe('MetricsContainer lifecycle', () => {
     })
 
     it('rejects a second init after the container is ready', async () => {
-        const container = new MetricsContainer({ displayIntervalMs: 1000 })
+        const container = new MetricsContainer({
+            displayIntervalMs: 1000,
+            onDisplay: vi.fn(),
+            onError: vi.fn(),
+        })
         const element = buildElement()
         await container.init(element)
 
@@ -136,6 +128,7 @@ describe('MetricsContainer lifecycle', () => {
         const container = new MetricsContainer({
             displayIntervalMs: 1000,
             onDisplay,
+            onError: vi.fn(),
         })
         await container.init(buildElement())
 
@@ -155,6 +148,8 @@ describe('MetricsContainer lifecycle', () => {
             () =>
                 new MetricsContainer({
                     displayIntervalMs: 10,
+                    onDisplay: vi.fn(),
+                    onError: vi.fn(),
                 }),
         ).toThrow(MetricsDisplayIntervalError)
         expect(mocks.renderManagerCtor).not.toHaveBeenCalled()
@@ -165,6 +160,8 @@ describe('MetricsContainer lifecycle', () => {
             () =>
                 new MetricsContainer({
                     chartIntervalMs: 10,
+                    onDisplay: vi.fn(),
+                    onError: vi.fn(),
                 }),
         ).toThrow(MetricsChartIntervalError)
         expect(mocks.renderManagerCtor).not.toHaveBeenCalled()

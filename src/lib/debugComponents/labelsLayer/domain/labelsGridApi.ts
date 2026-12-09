@@ -1,7 +1,7 @@
 import { RenderLayerDomainApi } from '@/core/rendering/layerApi'
 import type { EventMediator } from '@/utils/eventMediator'
 import { LabelsGridLayer } from '@/debugComponents/labelsLayer/infrastructure/rendering/labelsGridLayer.ts'
-import { generateRandomString } from '@/debugComponents/labelsLayer/utils/utils'
+import { generateRandomString } from '@/debugComponents/shared/randomString'
 import {
     ChangeCellTextCommandEventLabel,
     type ChangeCellTextCommand,

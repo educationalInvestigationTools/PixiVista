@@ -4,7 +4,7 @@ import type { Point2D } from "@/core/types/point2D"
 import type { SizeData } from "@/core/types/sizeData"
 import type { GridDescription } from "@/debugComponents/labelsLayer/domain/types/gridDescription"
 import { LabelsGridLayout } from "@/debugComponents/labelsLayer/infrastructure/rendering/labelsGridLayout"
-import { generateRandomString } from "@/debugComponents/labelsLayer/utils/utils"
+import { generateRandomString } from "@/debugComponents/shared/randomString"
 import { LabelLayer, LabelSizingModes } from "@/infrastructure/rendering/labelLayer/labelLayer"
 
 export class LabelsGridLayer extends RenderLayer<LabelsGridLayout> {
