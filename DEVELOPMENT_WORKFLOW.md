@@ -25,6 +25,11 @@ If `origin` uses an SSH URL (`git@host:owner/repo.git`), open the equivalent
 
 ## 2. Dependencies
 
+The dependency ledger lives in [`dependencies.md`](dependencies.md), which is
+gitignored and kept local. If it does not exist yet, create it with a
+`# Dependencies` heading and a `### Pending dependencies` section before
+recording an entry.
+
 - Avoid downloading dependencies. Check the local pnpm store offline first.
   - If a dependency is unavailable, do not introduce code that requires it.
     Record the package name, the workaround, and the migration or adoption steps
@@ -201,3 +206,5 @@ the issue automatically, but the closing comment keeps the trail readable.
 first. If the feature is dropped instead of merged, close the issue as
 cancelled, remove the worktree with `git worktree remove --force` and delete the
 branch with `git branch -D`.
+
+## 12. Alias
