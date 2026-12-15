@@ -34,3 +34,9 @@ import { PlotComponent, SignalSourceManager } from '@pixivsta/core'
 This approach allows using the public API of this library (_index.ts_) in the client code, changes to this library code are automatically reflected, and source code inspections work, since the code isn't modified / bundled / minified.
 
 Development setup, build, test, and contribution instructions live in [`DEVELOPMENT_WORKFLOW.md`](DEVELOPMENT_WORKFLOW.md), separate from the usage instructions above.
+
+## License
+
+Copyright (C) 2026 PixiVista contributors.
+
+GPL-3.0-only. See [`LICENSE`](LICENSE), [`COPYRIGHT`](COPYRIGHT), and [`THIRD_PARTY_NOTICES`](THIRD_PARTY_NOTICES).

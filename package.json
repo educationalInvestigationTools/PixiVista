@@ -2,6 +2,8 @@
   "name": "@pixivsta/core",
   "version": "0.0.0",
   "private": true,
+  "license": "GPL-3.0-only",
+  "author": "PixiVista contributors",
   "packageManager": "pnpm@12.5.1",
   "type": "module",
   "exports": {
