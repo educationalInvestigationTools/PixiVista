@@ -149,9 +149,14 @@ git commit -m "feat(<scope>): describe the change" -m "Refs #<issue>"
 ```
 
 Run the relevant checks before committing (`pnpm run type-check`, `pnpm test`,
-`pnpm run lint`, and `pnpm run build` when the change warrants them). If the
-implementation departs from the plan, add a comment to the issue describing
-what changed and why; the issue is the memory of the work.
+`pnpm run lint`, and `pnpm run build` when the change warrants them). Before
+every commit, review the staged diff for leaks: no hardcoded personal or
+machine-specific paths (home directories, local dataset locations), credentials,
+tokens, keys, or local-only URLs. Use the repository's aliases or relative
+references instead of absolute paths. The configured Git author identity is fine
+and does not need to be hidden. If the implementation departs from the plan, add
+a comment to the issue describing what changed and why; the issue is the memory
+of the work.
 
 ## 9. Merge into `dev`
 
