@@ -208,3 +208,17 @@ cancelled, remove the worktree with `git worktree remove --force` and delete the
 branch with `git branch -D`.
 
 ## 12. Alias
+
+The repository does not use relative paths for its modules. Instead, imports go
+through aliases rooted in `src`, so once an alias prefix is written, the rest of
+the path is resolved from that root as if it were absolute, regardless of where
+the importing file lives.
+
+- `@` points to `src/lib`.
+- `@assets` points to `src/assets`.
+
+For example, modules under `src/lib` import shared code as `@/core/...` instead
+of climbing directories with `../`, and assets are referenced as
+`@assets/icons/...`. The mappings are declared in `tsconfig.app.json` and
+mirrored in `vite.config.ts` and `vitest.config.ts`; keep them in sync when
+adding or changing an alias.
