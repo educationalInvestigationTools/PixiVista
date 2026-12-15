@@ -1,0 +1,30 @@
+PixiVista third-party notices
+=============================
+
+PixiVista is licensed GPL-3.0-only. It uses the following major third-party
+projects. The complete resolved dependency graph and exact versions are recorded
+in pnpm-lock.yaml. Each dependency remains under its own license; consult the
+package for the authoritative text.
+
+Runtime
+-------
+- Vue — MIT
+- PixiJS — MIT
+- @floating-ui/vue — MIT
+- @simonwep/pickr — MIT
+- @vueuse/core — MIT
+- interactjs — MIT
+
+Build and test tooling
+----------------------
+- Vite — MIT
+- TypeScript — Apache-2.0
+- vue-tsc — MIT
+- Vitest — MIT
+- happy-dom — MIT
+- ESLint — MIT
+- Oxlint and Oxfmt — MIT
+- npm-run-all2 — MIT
+- jiti — MIT
+- @vitejs/plugin-vue — MIT
+- vite-plugin-vue-devtools — MIT
