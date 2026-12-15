@@ -92,19 +92,23 @@ Main ready to use component of the library:
 
 A component that can be wired to other component that shows basic metrics like Render Time and Frames per Second in a Monitor Plot to help testing whether a component is fast enough and does not freeze.
 
-## Project Setup
+## Usage
 
-```sh
-pnpm install
-pnpm run dev
-```
+PixiVista exposes its ready-to-use Vue components and supporting types from the
+`@pixivsta/core` entry point (see [`src/lib/index.ts`](src/lib/index.ts)).
 
-## Ways to Use It in Other Projects.
-
-To develop the integration of this library in other projects, one way is using direct link.
+To use this library in another project, link this folder directly:
 
 ```sh
 pnpm add path/to/this/folder
 ```
 
+Then import the public API from `@pixivsta/core` in the client code:
+
+```ts
+import { PlotComponent, SignalSourceManager } from '@pixivsta/core'
+```
+
 This approach allows using the public API of this library (_index.ts_) in the client code, changes to this library code are automatically reflected, and source code inspections work, since the code isn't modified / bundled / minified.
+
+Development setup, build, test, and contribution instructions live in [`DEVELOPMENT_WORKFLOW.md`](DEVELOPMENT_WORKFLOW.md), separate from the usage instructions above.
